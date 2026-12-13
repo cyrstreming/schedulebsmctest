@@ -465,14 +465,18 @@ select {
 
 .dots {
   display: flex;
-  gap: 3px;
-  height: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 5px;
 }
 
 .dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
+  flex: 0 0 auto;
 }
 
 .dot-practice { background: var(--c-practice); }

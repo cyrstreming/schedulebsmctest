@@ -1584,7 +1584,7 @@ function syncWeekButton() {
 
 /**
  * Календарь: шесть недель, неделя начинается с понедельника.
- * Точки показывают, какие типы занятий есть в дне после фильтра группы и подгруппы.
+ * Точки — по одной на занятие после фильтра группы и подгруппы, цвет как у типа.
  * Один тип дополнительно закрашивает клетку. Дни соседних месяцев видны в сетке
  * текущего месяца бледными. Слева и справа заранее собраны соседние месяцы:
  * при свайпе они въезжают на место, а всё, что вышло за край календаря, обрезается.
@@ -1594,12 +1594,14 @@ function kindsForMonth(lessons, year, month) {
   const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
   for (const lesson of lessons) {
     if (!lesson.date.startsWith(monthPrefix)) continue;
-    let kinds = kindsByDate.get(lesson.date);
-    if (!kinds) {
-      kinds = new Set();
-      kindsByDate.set(lesson.date, kinds);
+    let day = kindsByDate.get(lesson.date);
+    if (!day) {
+      day = { kinds: new Set(), dots: [] };
+      kindsByDate.set(lesson.date, day);
     }
-    if (lesson.kind) kinds.add(lesson.kind);
+    const kind = lesson.kind === "practice" || lesson.kind === "split" || lesson.kind === "theory" ? lesson.kind : "theory";
+    day.kinds.add(kind);
+    day.dots.push(kind);
   }
   return kindsByDate;
 }
@@ -1614,7 +1616,8 @@ function fillMonth(target, year, month, kindsByDate) {
     const date = new Date(year, month, 1 - offset + cell);
     const iso = formatISO(date);
     const inMonth = date.getMonth() === month;
-    const kinds = inMonth ? kindsByDate.get(iso) : null;
+    const day = inMonth ? kindsByDate.get(iso) : null;
+    const kinds = day ? day.kinds : null;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "day";
@@ -1640,9 +1643,8 @@ function fillMonth(target, year, month, kindsByDate) {
     const dots = document.createElement("span");
     dots.className = "dots";
     dots.setAttribute("aria-hidden", "true");
-    if (kinds) {
-      for (const kind of KIND_ORDER) {
-        if (!kinds.has(kind)) continue;
+    if (day) {
+      for (const kind of day.dots) {
         const dot = document.createElement("span");
         dot.className = `dot dot-${kind}`;
         dots.append(dot);
