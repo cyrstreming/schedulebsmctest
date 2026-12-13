@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="sync-url" content="https://schedulebsmc.schedulebsmc.workers.dev">
+  <title>Расписание занятий</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <!--
+    Статическая страница для GitHub Pages.
+    index.html, styles.css, app.js, schedule_theory.json и schedule_practice.json
+    должны лежать в одной папке. Открытие файла через file:// не загрузит JSON.
+  -->
+  <link rel="stylesheet" href="styles.css?v=77">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    /* Класс темы на html до отрисовки, чтобы фон не мигал. app.js дублирует класс на body. */
+    (function () {
+      var prefs = {};
+      try { prefs = JSON.parse(localStorage.getItem("college-schedule-filters")) || {}; } catch (error) { prefs = {}; }
+      var theme = prefs.theme === "light" || prefs.theme === "dark" ? prefs.theme : "system";
+      var dark = false;
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && ((tg.initData && tg.initData.length) || (tg.platform && tg.platform !== "unknown"))) {
+        document.documentElement.classList.add("in-telegram");
+      }
+      var shortcut = false;
+      try {
+        shortcut = window.matchMedia("(display-mode: standalone)").matches
+          || window.matchMedia("(display-mode: fullscreen)").matches
+          || window.matchMedia("(display-mode: minimal-ui)").matches
+          || window.navigator.standalone === true;
+      } catch (error) { shortcut = false; }
+      var linked = false;
+      try { linked = !!localStorage.getItem("college-schedule-device"); } catch (error) { linked = false; }
+      if (shortcut && !document.documentElement.classList.contains("in-telegram") && !linked) {
+        document.documentElement.classList.add("need-link");
+      }
+      try {
+        var systemDark = tg && tg.colorScheme
+          ? tg.colorScheme === "dark"
+          : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        dark = theme === "dark" || (theme !== "light" && systemDark);
+      } catch (error) {
+        dark = theme === "dark";
+      }
+      var root = document.documentElement;
+      root.classList.add(dark ? "theme-dark" : "theme-light");
+      root.classList.add(prefs.look === "simple" ? "look-simple" : "look-standard");
+      var colors = prefs.colors || {};
+      if (colors.practice) root.style.setProperty("--c-practice", colors.practice);
+      if (colors.theory) root.style.setProperty("--c-theory", colors.theory);
+      if (colors.split) root.style.setProperty("--c-split", colors.split);
+      if (prefs.warnOnOpen === false) root.classList.add("no-entry-warn");
+      var background = dark
+        ? (prefs.look === "simple" ? "#141820" : "#05060a")
+        : (prefs.look === "simple" ? "#f8fafd" : "#f4f6fb");
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute("content", background);
+      if (tg) {
+        try { tg.setHeaderColor(background); } catch (error) { /* старые клиенты */ }
+        try { tg.setBackgroundColor(background); } catch (error) { /* старые клиенты */ }
+        try { tg.setBottomBarColor(background); } catch (error) { /* старые клиенты */ }
+        try { if (typeof tg.expand === "function") tg.expand(); } catch (error) { /* клиент без разворота */ }
+      }
+    })();
+  </script>
+</head>
+<body class="modal-open">
+  <div class="app">
+    <div id="loader" class="loader">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Загружаем расписание…</p>
+      <p class="loader-note">Файлы большие, это может занять несколько секунд.</p>
+    </div>
+
+    <div id="error" class="notice" hidden></div>
+
+    <div id="appContent" hidden>
+      <header class="hero">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"></rect>
+            <path d="M3.5 10h17" stroke="currentColor" stroke-width="1.8"></path>
+            <path d="M8 3.5v4M16 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <div class="hero-copy">
+          <div class="hero-title-row">
+            <h1>Расписание</h1>
+            <button type="button" id="currentPick" class="current-pick" hidden aria-haspopup="dialog" aria-controls="pickMenu"><span id="currentPickMain"></span><span id="currentPickSub" hidden></span></button>
+          </div>
+          <p>Занятия колледжа</p>
+          <button type="button" class="btn-install" id="installButton">Скачать приложение</button>
+        </div>
+        <button type="button" class="btn-gear" id="settingsButton" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" fill-rule="evenodd" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.49.49 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <section class="filters" aria-label="Фильтры">
+        <div class="filter-pair" hidden>
+          <label class="field" id="groupField" hidden>
+            <span>Группа</span>
+            <div class="select-wrap">
+              <select id="groupSelect"></select>
+            </div>
+          </label>
+
+          <label class="field" id="teacherField" hidden>
+            <span>Преподаватель</span>
+            <div class="select-wrap">
+              <select id="teacherSelect">
+                <option value="all">Все</option>
+              </select>
+            </div>
+          </label>
+        </div>
+        <label class="field" id="subgroupField">
+          <span>Подгруппа</span>
+          <div class="select-wrap">
+            <select id="subgroupSelect">
+              <option value="all">Все</option>
+            </select>
+          </div>
+        </label>
+      </section>
+
+      <section class="results" aria-label="Занятия выбранного дня">
+        <div id="countdown" class="countdown" hidden>
+          <p id="countdownText"></p>
+          <div id="timeTrack" class="time-track" hidden><span id="timeFill" class="time-fill"></span></div>
+        </div>
+        <div class="legend">
+          <span><i class="swatch swatch-practice"></i>Практика</span>
+          <span><i class="swatch swatch-theory"></i>Теория</span>
+          <span><i class="swatch swatch-split"></i>Теория с подгруппами</span>
+        </div>
+        <div class="day-head">
+          <div>
+            <div class="day-title-row">
+              <h2 id="dayTitle"></h2>
+              <span id="shortMark" class="short-mark" hidden>Сокращенные занятия</span>
+            </div>
+            <p id="weekLabel" class="week-label"></p>
+          </div>
+          <button type="button" class="btn btn-quiet week-toggle" id="weekButton" aria-pressed="false">На неделю</button>
+          <span id="dayCount"></span>
+        </div>
+        <div id="dayBody">
+          <div id="lessons" class="lessons"></div>
+          <p id="empty" class="empty" hidden>На этот день занятий нет</p>
+        </div>
+        <div class="day-tools">
+          <button type="button" class="btn" id="addButton">Добавить занятие</button>
+          <button type="button" class="btn" id="deletedButton" hidden>Удалённые</button>
+          <button type="button" class="btn btn-quiet" id="resetDayButton" hidden>Отменить изменения</button>
+        </div>
+      </section>
+
+      <section class="calendar" aria-label="Календарь">
+        <div class="cal-nav">
+          <button type="button" class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+              <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <div class="cal-heading">
+            <h2 id="monthLabel"></h2>
+            <button type="button" class="btn btn-today" id="todayButton">Сегодня</button>
+          </div>
+          <button type="button" class="icon-btn" id="nextMonth" aria-label="Следующий месяц">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+              <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="weekdays" aria-hidden="true">
+          <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+        </div>
+        <div class="cal-viewport" id="calendarViewport">
+          <div class="cal-track" id="calendarTrack">
+            <div class="grid" id="calendarPrev"></div>
+            <div class="grid" id="calendarGrid"></div>
+            <div class="grid" id="calendarNext"></div>
+          </div>
+        </div>
+      </section>
+
+      <button type="button" class="btn btn-feedback" id="feedbackButton">Оставить отзыв / Ошибка</button>
+      <p class="privacy">Приложение не собирает никакой информации о пользователях.</p>
+      <p class="app-version" id="appVersion">Версия: 1.75.77</p>
+    </div>
+  </div>
+
+  <div class="overlay link-overlay" id="linkDialog" role="dialog" aria-modal="true" aria-labelledby="linkTitle" hidden>
+    <div class="modal">
+      <h2 id="linkTitle">Введите код</h2>
+      <p class="hint">Код синхронизирует Telegram и этот ярлык. Телефон иногда сам стирает данные ярлыка, и без кода всё, что вы здесь изменили, может сразу пропасть.</p>
+      <p class="hint">Код смотрите в Telegram: откройте расписание, нажмите «Скачать приложение» и в пункте 3 нажмите «Получить код». Он действует 10 минут.</p>
+      <p class="hint"><a id="linkTelegram" href="https://t.me/schedulebsmcbot?startapp" target="_blank" rel="noopener">Открыть приложение в Telegram</a></p>
+      <form id="linkForm" class="sync-device">
+        <label class="field"><span>Код из Telegram</span><input id="linkCodeInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 цифр"></label>
+        <button type="submit" class="btn btn-primary">Продолжить</button>
+        <p class="hint link-result" id="linkStatus"></p>
+      </form>
+      <button type="button" class="btn btn-quiet" id="linkSkip">Позже</button>
+    </div>
+  </div>
+
+  <div class="overlay notice-overlay" id="notice" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+    <div class="modal">
+      <h2 id="noticeTitle">Расписание может быть неточным</h2>
+      <p class="hint">Данные собраны автоматически и могут содержать ошибки. Перед занятием сверьте пару с официальным расписанием.</p>
+      <button type="button" class="btn btn-primary" id="noticeButton">Понятно</button>
+    </div>
+  </div>
+
+  <div class="overlay group-overlay" id="groupPicker" role="dialog" aria-modal="true" aria-labelledby="groupPickerTitle" hidden>
+    <div class="modal group-modal">
+      <div class="role-switch" role="group" aria-label="Кто смотрит расписание">
+        <button type="button" id="roleStudent" class="is-on" aria-pressed="true">Я студент</button>
+        <button type="button" id="roleTeacher" aria-pressed="false">Я преподаватель</button>
+      </div>
+      <h2 id="groupPickerTitle">Выберите группу</h2>
+      <p class="hint" id="groupPickerHint">Так расписание сразу откроется на вашей группе. Ниже можно выбрать подгруппу.</p>
+      <input class="group-search" id="groupSearch" type="search" placeholder="Найти группу" autocomplete="off" enterkeyhint="search">
+      <div id="groupList" class="group-list"></div>
+      <p id="groupEmpty" class="group-empty" hidden>Ничего не найдено</p>
+      <div id="subgroupPick" class="subgroup-pick" hidden>
+        <p class="field-label">Подгруппа</p>
+        <div id="subgroupPickList" class="subgroup-picks"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="pickMenu" role="dialog" aria-modal="true" aria-labelledby="pickMenuTitle" hidden>
+    <div class="modal settings-modal">
+      <div class="sheet-head">
+        <h2 id="pickMenuTitle">Выбор</h2>
+        <button type="button" class="icon-btn" id="pickMenuClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <label class="field" id="pickGroupField"><span>Группа</span>
+        <div class="select-wrap"><select id="pickGroup"></select></div>
+      </label>
+      <label class="field" id="pickSubgroupField"><span>Подгруппа</span>
+        <div class="select-wrap"><select id="pickSubgroup"></select></div>
+      </label>
+      <label class="field" id="pickTeacherField"><span>Преподаватель</span>
+        <div class="select-wrap">
+          <select id="pickTeacher">
+            <option value="all">Все</option>
+          </select>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div class="overlay settings-overlay" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="modal settings-modal">
+      <div class="settings-scroll">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Настройки</h2>
+        <button type="button" class="icon-btn" id="settingsClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+
+      <p class="field-label">Тема</p>
+      <div class="choice-row" id="themeChoices">
+        <button type="button" data-theme="system">Как в системе</button>
+        <button type="button" data-theme="light">Светлая</button>
+        <button type="button" data-theme="dark">Тёмная</button>
+      </div>
+
+      <p class="field-label">Вид</p>
+      <div class="choice-row" id="lookChoices">
+        <button type="button" data-look="standard">Стандартный</button>
+        <button type="button" data-look="simple">Упрощённый</button>
+      </div>
+
+      <p class="field-label">Сверху</p>
+      <div class="choice-row" id="orderChoices">
+        <button type="button" data-order="schedule">Расписание</button>
+        <button type="button" data-order="calendar">Календарь</button>
+      </div>
+
+      <label class="field" id="settingsGroupField"><span>Группа</span>
+        <div class="select-wrap"><select id="settingsGroup"></select></div>
+      </label>
+      <label class="field" id="settingsSubgroupField"><span>Подгруппа</span>
+        <div class="select-wrap"><select id="settingsSubgroup"></select></div>
+      </label>
+      <label class="field" id="settingsTeacherField"><span>Преподаватель</span>
+        <div class="select-wrap">
+          <select id="settingsTeacher">
+            <option value="all">Все</option>
+          </select>
+        </div>
+      </label>
+
+      <p class="field-label">Списки на главном экране</p>
+      <label class="check-row"><span>Группа</span><span class="switch"><input type="checkbox" id="showGroup"><span></span></span></label>
+      <label class="check-row"><span>Подгруппа</span><span class="switch"><input type="checkbox" id="showSubgroup"><span></span></span></label>
+      <label class="check-row"><span>Преподаватель</span><span class="switch"><input type="checkbox" id="showTeacher"><span></span></span></label>
+
+      <p class="field-label">При входе</p>
+      <label class="check-row"><span>Предупреждение о неточности</span><span class="switch"><input type="checkbox" id="warnOnOpen"><span></span></span></label>
+
+      <div id="saveSettings">
+        <p class="field-label">Сохранение</p>
+        <p class="hint" id="retentionHint">Если не заходить в приложение месяц, все ваши изменения удаляются.</p>
+        <p class="hint" id="syncStatus"></p>
+        <form id="settingsLink" class="sync-device" hidden>
+          <label class="field"><span>Код из Telegram</span><input id="settingsCodeInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 цифр"></label>
+          <p class="hint">Тот же код, что в Telegram: «Скачать приложение», пункт 3, «Получить код».</p>
+          <button type="submit" class="btn btn-quiet">Ввести код</button>
+          <p class="hint link-result" id="settingsLinkStatus"></p>
+        </form>
+      </div>
+
+      <p class="field-label">Цвета занятий</p>
+      <div class="color-grid">
+        <label>Практика <input type="color" id="colorPractice" value="#48d484"></label>
+        <label>Теория <input type="color" id="colorTheory" value="#3b8bfd"></label>
+        <label>Теория по подгруппам <input type="color" id="colorSplit" value="#d93b3b"></label>
+      </div>
+      <button type="button" class="btn btn-quiet" id="colorReset">Сбросить цвета</button>
+
+      <p class="field-label">Другое</p>
+      <label class="check-row"><span>Показывать тип занятия</span><span class="switch"><input type="checkbox" id="showKind"><span></span></span></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="addDialog" role="dialog" aria-modal="true" aria-labelledby="addTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="addTitle">Новое занятие</h2>
+        <button type="button" class="icon-btn" id="addClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p class="hint">Эту пару видите только вы. У остальных расписание не меняется.</p>
+      <form id="addForm" class="edit-form">
+        <label class="field"><span>Тип занятия</span>
+          <div class="select-wrap">
+            <select id="addKind">
+              <option value="theory">Теория</option>
+              <option value="split">Теория по подгруппам</option>
+              <option value="practice">Практика</option>
+            </select>
+          </div>
+        </label>
+        <label class="field" id="addSubgroupField" hidden><span>Подгруппа</span>
+          <div class="select-wrap">
+            <select id="addSubgroup">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </div>
+        </label>
+        <label class="field" id="addNumberField"><span id="addNumberLabel">Номер пары</span>
+          <div class="select-wrap"><select id="addNumber"></select></div>
+        </label>
+        <label class="field"><span>Время</span>
+          <div class="select-wrap"><select id="addTime"></select></div>
+        </label>
+        <p id="addSlotHint" class="hint" hidden></p>
+        <label class="field" id="addTimeTextField" hidden><span>Своё время</span>
+          <input id="addTimeText" maxlength="40" placeholder="08:00–09:40" autocomplete="off">
+        </label>
+        <div class="subject-line">
+          <label class="field" id="addSubjectField"><span>Предмет</span>
+            <div class="select-wrap"><select id="addSubject"></select></div>
+          </label>
+          <label class="field" id="addSubjectTextField" hidden><span>Предмет</span>
+            <input id="addSubjectText" maxlength="160" placeholder="Своё название" autocomplete="off">
+          </label>
+          <button type="button" class="btn" id="addOther">Другое</button>
+        </div>
+        <label class="field"><span>Аудитория</span><input id="addRoom" maxlength="80" autocomplete="off"></label>
+        <p id="addError" class="hint" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="addCancel">Отмена</button>
+          <button type="submit" class="btn">Добавить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="editDialog" role="dialog" aria-modal="true" aria-labelledby="editTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="editTitle">Изменить пару</h2>
+        <button type="button" class="icon-btn" id="editClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p class="hint">Это видно только вам. Общее расписание не меняется.</p>
+      <form id="editForm" class="edit-form">
+        <label class="field"><span id="editNumberLabel">Номер пары</span>
+          <div class="select-wrap"><select id="editNumber"></select></div>
+        </label>
+        <label class="field"><span>Время</span><input id="editTime" maxlength="40" placeholder="08:00–09:40" autocomplete="off"></label>
+        <div class="subject-line">
+          <label class="field" id="editSubjectField"><span>Предмет</span>
+            <div class="select-wrap"><select id="editSubject"></select></div>
+          </label>
+          <label class="field" id="editSubjectTextField" hidden><span>Предмет</span>
+            <input id="editSubjectText" maxlength="160" placeholder="Своё название" autocomplete="off">
+          </label>
+          <button type="button" class="btn" id="editOther">Другое</button>
+        </div>
+        <label class="field"><span>Подгруппа</span>
+          <div class="select-wrap">
+            <select id="editSubgroup">
+              <option value="">Вся группа</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </div>
+        </label>
+        <label class="field"><span>Аудитория</span><input id="editRoom" maxlength="80" autocomplete="off"></label>
+        <p id="editError" class="hint" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-quiet" id="editReset">Как в расписании</button>
+          <button type="button" class="btn" id="editCancel">Отмена</button>
+          <button type="submit" class="btn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="deleteDialog" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="deleteTitle">Удалить пару</h2>
+        <button type="button" class="icon-btn" id="deleteClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p id="deleteText" class="hint"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="deleteCancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="deleteConfirm">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="deletedDialog" role="dialog" aria-modal="true" aria-labelledby="deletedTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="deletedTitle">Удалённые</h2>
+        <button type="button" class="icon-btn" id="deletedClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="deletedList" class="deleted-list"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="purgeDialog" role="dialog" aria-modal="true" aria-labelledby="purgeTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="purgeTitle">Удалить безвозвратно</h2>
+        <button type="button" class="icon-btn" id="purgeClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p id="purgeText" class="hint"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="purgeCancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="purgeConfirm">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="resetDayDialog" role="dialog" aria-modal="true" aria-labelledby="resetDayTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="resetDayTitle">Отменить изменения</h2>
+        <button type="button" class="icon-btn" id="resetDayClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p class="hint">Расписание на этот день вернётся к первоначальному виду.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="resetDayCancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="resetDayConfirm">Вернуть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="conflictDialog" role="dialog" aria-modal="true" aria-labelledby="conflictTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="conflictTitle">Это время занято</h2>
+        <button type="button" class="icon-btn" id="conflictClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p id="conflictText" class="hint"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="conflictCancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="conflictConfirm">Продолжить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="feedbackDialog" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="feedbackTitle">Отзыв</h2>
+        <button type="button" class="icon-btn" id="feedbackClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <p class="hint">Сообщение сохранится отдельно. Имя и аккаунт Telegram не записываются.</p>
+      <form id="feedbackForm" class="sync-device">
+        <label class="field"><span>Сообщение</span><textarea id="feedbackText" maxlength="2000" placeholder="Ошибка или пожелание"></textarea></label>
+        <button type="submit" class="btn btn-primary">Отправить</button>
+        <p class="hint link-result" id="feedbackStatus"></p>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay install-overlay" id="installDialog" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="installTitle">Как добавить ярлык</h2>
+        <button type="button" class="icon-btn" id="installClose" aria-label="Закрыть">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <ol class="install-steps">
+        <li>Перейти на <a id="installSite" href="./">сайт</a> приложения. Открывать его нужно в браузере смартфона, не внутри Telegram.</li>
+        <li>Добавьте ярлык на рабочий стол. На Android в Chrome нажмите меню браузера (три точки) и выберите «Добавить на главный экран» или «Установить приложение». На iPhone в Safari нажмите «Поделиться» и выберите «На экран Домой».</li>
+        <li>
+          Нажмите «Получить код». Откройте ярлык и введите эти 6 цифр в первом окне. Ярлык сразу откроет вашу группу, заметки и настройки, группу заново искать не нужно. Код действует 10 минут.
+          <button type="button" class="btn btn-quiet" id="syncCodeButton">Получить код</button>
+          <p class="sync-code" id="syncCode" hidden></p>
+          <button type="button" class="btn btn-quiet" id="copyCodeButton" hidden>Скопировать код</button>
+          <p class="hint" id="installCodeStatus"></p>
+        </li>
+      </ol>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=75"></script>
+  <script>
+    (function () {
+      function fileVersion(url) {
+        var match = String(url || "").match(/[?&]v=(\d+)/);
+        return match ? match[1] : "0";
+      }
+      var style = document.querySelector('link[rel="stylesheet"][href*="styles.css?v="]');
+      var script = document.querySelector('script[src^="app.js"], script[src*="/app.js"]');
+      var node = document.getElementById("appVersion");
+      if (!node) return;
+      node.textContent = "Версия: 1." + fileVersion(script && script.getAttribute("src")) + "." + fileVersion(style && style.getAttribute("href"));
+    })();
+  </script>
+</body>
+</html>
