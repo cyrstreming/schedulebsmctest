@@ -4405,6 +4405,7 @@ function bootTree() {
   document.getElementById("treeRankClose").addEventListener("click", () => hideOverlay(rankDialog));
   document.getElementById("treePickButton").addEventListener("click", () => {
     treeInv = "balls";
+    for (const item of document.querySelectorAll("#treeInvTabs button")) item.classList.toggle("is-on", item.dataset.inv === "balls");
     paintInv();
     showOverlay(pickDialog);
   });

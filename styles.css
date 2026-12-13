@@ -2284,6 +2284,14 @@ html.tab-tree .tree-page { display: block; }
   padding: 0;
   background: transparent;
   transform: translate(-50%, -50%);
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.tree-ornament:active,
+.tree-ornament:focus {
+  background: transparent;
+  outline: none;
 }
 
 .tree-ornament img {
@@ -2349,14 +2357,27 @@ html.tab-tree .tree-page { display: block; }
   pointer-events: none;
 }
 
-.tree-place { margin: 0 0 10px; font-weight: 700; text-align: center; }
+#treeRankTitle {
+  font-size: 16px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tree-place {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
 
 .tree-rank {
   margin: 0;
-  padding: 0;
+  padding: 3px;
   list-style: none;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   max-height: 52dvh;
   overflow: auto;
 }
@@ -2370,9 +2391,9 @@ html.tab-tree .tree-page { display: block; }
   background: var(--surface-2);
 }
 
-.tree-rank li.place-1 { outline: 2px solid #ffe14a; }
-.tree-rank li.place-2 { outline: 2px solid #c9d2dc; }
-.tree-rank li.place-3 { outline: 2px solid #d08a4a; }
+.tree-rank li.place-1 { box-shadow: 0 0 0 2px #ffe14a; }
+.tree-rank li.place-2 { box-shadow: 0 0 0 2px #c9d2dc; }
+.tree-rank li.place-3 { box-shadow: 0 0 0 2px #d08a4a; }
 
 .tree-inv {
   display: grid;
