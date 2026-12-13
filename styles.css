@@ -87,6 +87,7 @@ input:focus-visible {
 [hidden] { display: none !important; }
 
 .app {
+  position: relative;
   width: min(520px, 100%);
   min-height: 100dvh;
   margin: 0 auto;
@@ -847,11 +848,6 @@ html.day-sizing { overflow-x: hidden; }
   color: #fff;
   background: var(--c-split);
   border-color: transparent;
-}
-
-html.winter .lesson-head,
-html.winter .countdown {
-  padding-top: 28px;
 }
 
 .lesson-head {
@@ -2082,80 +2078,77 @@ html.theme-light.look-simple .week-cell.is-selected {
 html.theme-light .move-note { color: #c9a000; }
 
 .garland,
-.flakes { display: none; }
+.snowfall { display: none; }
 
-html.winter {
-  --flake: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%280%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-  --flake-a: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%2818%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-  --flake-b: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%2834%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-  --flake-c: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%2850%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+html.winter .snowfall {
+  display: block;
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 560px;
+  overflow: hidden;
+  pointer-events: none;
 }
+
+html.winter .snowfall i {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  animation: snow-fall linear infinite;
+}
+
+html.winter.theme-light .snowfall i {
+  background: rgba(90, 176, 230, 0.9);
+}
+
+html.winter .snowfall i:nth-child(1) { left: 6%; animation-duration: 11s; animation-delay: -2s; }
+html.winter .snowfall i:nth-child(2) { left: 16%; width: 2px; height: 2px; animation-duration: 13s; animation-delay: -7s; }
+html.winter .snowfall i:nth-child(3) { left: 27%; animation-duration: 9.5s; animation-delay: -4s; }
+html.winter .snowfall i:nth-child(4) { left: 38%; width: 2px; height: 2px; animation-duration: 14s; animation-delay: -11s; }
+html.winter .snowfall i:nth-child(5) { left: 48%; animation-duration: 10.5s; animation-delay: -1s; }
+html.winter .snowfall i:nth-child(6) { left: 58%; width: 2px; height: 2px; animation-duration: 12.5s; animation-delay: -8s; }
+html.winter .snowfall i:nth-child(7) { left: 67%; animation-duration: 9s; animation-delay: -5s; }
+html.winter .snowfall i:nth-child(8) { left: 76%; width: 2px; height: 2px; animation-duration: 13.5s; animation-delay: -3s; }
+html.winter .snowfall i:nth-child(9) { left: 84%; animation-duration: 11.5s; animation-delay: -9s; }
+html.winter .snowfall i:nth-child(10) { left: 92%; width: 2px; height: 2px; animation-duration: 10s; animation-delay: -6s; }
+html.winter .snowfall i:nth-child(11) { left: 22%; animation-duration: 15s; animation-delay: -12s; }
+html.winter .snowfall i:nth-child(12) { left: 72%; width: 2px; height: 2px; animation-duration: 12s; animation-delay: -0.5s; }
+
+@keyframes snow-fall {
+  0% { transform: translate3d(0, -8px, 0); opacity: 0; }
+  15% { opacity: 0.75; }
+  100% { transform: translate3d(-42px, 570px, 0); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.winter .snowfall i { animation: none; opacity: 0; }
+}
+
+html.winter #appContent,
+html.winter .loader { position: relative; z-index: 1; }
 
 html.winter .garland {
   display: block;
+  position: relative;
+  z-index: 4;
   width: 100%;
   aspect-ratio: 960 / 177;
-  margin: 0 0 4px;
+  margin: 0 0 -36px;
   background: url("garland.png?v=114") center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
 html.winter .calendar { position: relative; }
 
-html.winter .calendar .garland { margin-bottom: 0; }
+html.winter .calendar .garland { margin: 0 0 -30px; }
 
-html.winter .logo,
-html.winter .hero h1,
+html.winter .lesson,
 html.winter .countdown { position: relative; }
-
-html.winter .hero h1 { display: inline-block; }
-
-html.winter .flakes { display: block; pointer-events: none; }
-
-html.winter .flakes i {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  background: var(--flake) center / contain no-repeat;
-}
-
-html.winter .logo .flakes { position: absolute; inset: -6px -8px auto auto; width: 34px; height: 28px; }
-
-html.winter .logo .flakes i:nth-child(1) { top: 0; right: 0; width: 15px; height: 15px; }
-
-html.winter .logo .flakes i:nth-child(2) { top: 14px; left: 0; width: 11px; height: 11px; }
-
-html.winter .logo .flakes i:nth-child(3) { right: 2px; bottom: 0; width: 9px; height: 9px; }
-
-html.winter .flakes-title {
-  position: absolute;
-  left: 0;
-  top: -10px;
-  width: 100%;
-  height: 18px;
-}
-
-html.winter .flakes-title i:nth-child(1) { left: 8px; top: 2px; width: 14px; height: 14px; }
-
-html.winter .flakes-title i:nth-child(2) { left: 52px; top: 0; width: 11px; height: 11px; }
-
-html.winter .flakes-title i:nth-child(3) { left: 98px; top: 4px; width: 13px; height: 13px; }
-
-html.winter .flakes-cal {
-  position: absolute;
-  z-index: 2;
-  left: 8px;
-  right: 8px;
-  top: 4px;
-  height: 48px;
-}
-
-html.winter .flakes-cal i:nth-child(1) { left: 2px; top: 2px; }
-
-html.winter .flakes-cal i:nth-child(2) { left: 28%; top: 16px; width: 12px; height: 12px; }
-
-html.winter .flakes-cal i:nth-child(3) { left: 62%; top: 6px; width: 13px; height: 13px; }
-
-html.winter .flakes-cal i:nth-child(4) { right: 2px; top: 18px; width: 12px; height: 12px; }
 
 html.winter .lesson::before,
 html.winter .countdown::before {
@@ -2165,9 +2158,5 @@ html.winter .countdown::before {
   z-index: 4;
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgba(198, 230, 255, 0.75);
-  background-image: var(--flake), var(--flake-a), var(--flake-b), var(--flake-c), var(--flake), var(--flake-b), var(--flake-a), var(--flake-c), var(--flake), var(--flake-a), var(--flake-b);
-  background-repeat: no-repeat;
-  background-size: 20px 20px, 16px 16px, 23px 23px, 17px 17px, 20px 20px, 15px 15px, 22px 22px, 17px 17px, 20px 20px, 16px 16px, 19px 19px;
-  background-position: 6% 3px, 15% 8px, 24% 2px, 33% 8px, 42% 4px, 51% 9px, 60% 2px, 69% 8px, 78% 4px, 86% 8px, 94% 3px;
   pointer-events: none;
 }

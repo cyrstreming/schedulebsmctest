@@ -15,7 +15,7 @@
     index.html, styles.css, app.js, schedule_theory.json и schedule_practice.json
     должны лежать в одной папке. Открытие файла через file:// не загрузит JSON.
   -->
-  <link rel="stylesheet" href="styles.css?v=120">
+  <link rel="stylesheet" href="styles.css?v=125">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     /* Класс темы на html до отрисовки, чтобы фон не мигал. app.js дублирует класс на body. */
@@ -84,6 +84,7 @@
 </head>
 <body class="modal-open">
   <div class="app">
+    <div class="snowfall" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div id="loader" class="loader">
       <div class="spinner" aria-hidden="true"></div>
       <p>Загружаем расписание…</p>
@@ -101,11 +102,10 @@
             <path d="M3.5 10h17" stroke="currentColor" stroke-width="1.8"></path>
             <path d="M8 3.5v4M16 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
           </svg>
-          <span class="flakes" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
         <div class="hero-copy">
           <div class="hero-title-row">
-            <h1>Расписание<span class="flakes flakes-title" aria-hidden="true"><i></i><i></i><i></i></span></h1>
+            <h1>Расписание</h1>
             <button type="button" id="currentPick" class="current-pick" hidden aria-haspopup="dialog" aria-controls="pickMenu"><span id="currentPickMain"></span><span id="currentPickSub" hidden></span></button>
           </div>
           <p>Занятия колледжа</p>
@@ -180,7 +180,6 @@
 
       <section class="calendar" aria-label="Календарь">
         <div class="garland" aria-hidden="true"></div>
-        <span class="flakes flakes-cal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <div class="cal-nav">
           <button type="button" class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -212,7 +211,7 @@
       <button type="button" class="btn btn-feedback" id="feedbackButton">Оставить отзыв / Ошибка</button>
       <p class="privacy">Приложение не собирает никакой информации о пользователях.</p>
       <p class="move-note">Приложение скоро переедет в нового бота</p>
-      <p class="app-version" id="appVersion">Версия: 1.106.120</p>
+      <p class="app-version" id="appVersion">Версия: 1.106.125</p>
     </div>
   </div>
 
