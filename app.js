@@ -65,6 +65,13 @@ const state = {
   showTeacher: false,
   showSubgroup: false,
   showKind: true,
+  motion: {
+    lesson: true,
+    day: true,
+    calendar: true,
+    days: true,
+    windows: true
+  },
   blockOrder: "schedule",
   weekView: false,
   warnOnOpen: true,
@@ -235,6 +242,7 @@ const orderChoices = document.querySelector("#orderChoices");
 const showTeacher = document.querySelector("#showTeacher");
 const showSubgroup = document.querySelector("#showSubgroup");
 const showKind = document.querySelector("#showKind");
+const MOTION_KEYS = ["lesson", "day", "calendar", "days", "windows"];
 const warnOnOpen = document.querySelector("#warnOnOpen");
 const syncStatus = document.querySelector("#syncStatus");
 const syncCodeButton = document.querySelector("#syncCodeButton");
@@ -691,20 +699,12 @@ let editingId = "";
 let purgingId = "";
 let pendingConflict = null;
 
-function loadNotesFrom(key) {
-  try {
-    const payload = parseNotesPayload(localStorage.getItem(key));
-    return payload || { savedAt: 0, items: {} };
-  } catch (error) {
-    return { savedAt: 0, items: {} };
-  }
-}
-
 function editsPayload() {
   return JSON.stringify({ savedAt: editsSavedAt, items: edits, added: addedLessons });
 }
 
 function replaceEdits(items, added) {
+  invalidateLessons();
   for (const key of Object.keys(edits)) delete edits[key];
   Object.assign(edits, items || {});
   addedLessons.splice(0, addedLessons.length, ...(added || []));
@@ -727,6 +727,7 @@ async function restoreEdits() {
 }
 
 function saveEdits() {
+  invalidateLessons();
   editsSavedAt = Date.now();
   const payload = editsPayload();
   try { localStorage.setItem(EDITS_KEY, payload); } catch (error) { /* хранилище может быть запрещено */ }
@@ -780,6 +781,8 @@ function saveState() {
     showTeacher: state.showTeacher,
     showSubgroup: state.showSubgroup,
     showKind: state.showKind,
+    motion: { ...state.motion },
+    animations: MOTION_KEYS.every((key) => state.motion[key] !== false),
     blockOrder: state.blockOrder,
     warnOnOpen: state.warnOnOpen,
     subgroupMenu: 3,
@@ -791,6 +794,7 @@ function saveState() {
     .every((key) => JSON.stringify(previous[key]) === JSON.stringify(next[key]))
     && (previous.heldSubgroup || "") === (next.heldSubgroup || "")
     && (previous.showKind !== false) === next.showKind
+    && MOTION_KEYS.every((key) => motionEnabled(previous, key) === (next.motion[key] !== false))
     && JSON.stringify(previous.colors || {}) === JSON.stringify(next.colors);
   if (!same) filtersSavedAt = Date.now();
   next.savedAt = filtersSavedAt;
@@ -809,6 +813,50 @@ let applyingCloud = false;
 function syncUrl() {
   const meta = document.querySelector('meta[name="sync-url"]');
   return (meta && meta.content || "").trim().replace(/\/$/, "");
+}
+
+/** 1 декабря — 4 февраля по дате сервера. 5 февраля зимнее оформление уже выключено. */
+function winterSeason(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!match) return false;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return month === 12 || month === 1 || (month === 2 && day < 5);
+}
+
+function moscowISO(instant) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(instant);
+}
+
+/** День с сервера. Часы телефона не используются: смена даты на устройстве зиму не включает. */
+async function serverDay() {
+  const url = syncUrl();
+  if (url) {
+    try {
+      const response = await fetch(`${url}/v1/now`, { cache: "no-store" });
+      if (response.ok) {
+        const data = await response.json();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(data && data.date || "")) return data.date;
+      }
+    } catch (error) { /* запасной заголовок Date ниже */ }
+  }
+  try {
+    const response = await fetch(new URL(".", location.href), { method: "HEAD", cache: "no-store" });
+    const header = response.headers.get("date");
+    const instant = header ? new Date(header) : new Date(NaN);
+    if (!Number.isNaN(instant.getTime())) return moscowISO(instant);
+  } catch (error) { /* без даты сервера зимний вид не включается */ }
+  return "";
+}
+
+async function applySeason() {
+  const day = await serverDay();
+  document.documentElement.classList.toggle("winter", winterSeason(day));
 }
 
 function deviceToken() {
@@ -839,6 +887,8 @@ function cloudSnapshot() {
       showTeacher: state.showTeacher,
       showSubgroup: state.showSubgroup,
       showKind: state.showKind,
+      motion: { ...state.motion },
+      animations: MOTION_KEYS.every((key) => state.motion[key] !== false),
       blockOrder: state.blockOrder,
       warnOnOpen: state.warnOnOpen,
       subgroupMenu: 3,
@@ -909,6 +959,7 @@ function applyCloudFilters(remote) {
   applyColors();
   syncFilterVisibility();
   document.documentElement.classList.toggle("no-entry-warn", !state.warnOnOpen);
+  applyMotion();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...remote, savedAt: filtersSavedAt, group: state.group, teacher: state.teacher }));
   } catch (error) { /* местная копия необязательна */ }
@@ -1230,8 +1281,20 @@ function lessonMatchesSubgroup(lesson) {
   return lesson.kind === "split" && state.subgroup === "3" && number === "2";
 }
 
+let lessonStamp = 0;
+let lessonCache = null;
+let lessonCacheKey = "";
+
+function invalidateLessons() {
+  lessonStamp += 1;
+}
+
 function filteredLessons() {
-  return sourceLessons().map(viewLesson).filter(Boolean).filter(lessonMatchesSubgroup).sort(compareLessons);
+  const key = `${state.group}\0${state.teacher}\0${state.subgroup}\0${lessonStamp}`;
+  if (lessonCache && lessonCacheKey === key) return lessonCache;
+  lessonCache = sourceLessons().map(viewLesson).filter(Boolean).filter(lessonMatchesSubgroup).sort(compareLessons);
+  lessonCacheKey = key;
+  return lessonCache;
 }
 
 /** Неделя считается от понедельника той недели, в которую попадает 1 сентября. */
@@ -1378,10 +1441,15 @@ function formatAhead(mins) {
  * Если до него больше 15 часов, строка скрыта.
  * Красный — до начала 30 минут и меньше. Зелёный — до конца 10 минут и меньше.
  */
+let pastStamp = "";
+
 function refreshPastLessons() {
   const now = new Date();
   const today = formatISO(now);
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const stamp = `${today}:${nowMinutes}`;
+  if (stamp === pastStamp) return;
+  pastStamp = stamp;
   for (const article of lessonsBox.querySelectorAll(".lesson")) {
     const hasTime = article.dataset.start != null && article.dataset.end != null;
     const start = Number(article.dataset.start);
@@ -1455,13 +1523,17 @@ function lessonBrief(lesson) {
 }
 
 function fillCountdown(title, briefs) {
+  const detailText = briefs.join(" · ");
+  const line = countdownText.firstElementChild;
+  const detail = line && line.nextElementSibling;
+  if (line && detail && line.textContent === title && detail.textContent === detailText) return;
   countdownText.replaceChildren();
-  const line = document.createElement("span");
-  line.textContent = title;
-  const detail = document.createElement("span");
-  detail.className = "countdown-lesson";
-  detail.textContent = briefs.join(" · ");
-  countdownText.append(line, detail);
+  const nextLine = document.createElement("span");
+  nextLine.textContent = title;
+  const nextDetail = document.createElement("span");
+  nextDetail.className = "countdown-lesson";
+  nextDetail.textContent = detailText;
+  countdownText.append(nextLine, nextDetail);
 }
 
 function setToday() {
@@ -1685,7 +1757,7 @@ function adoptIncomingMonth(direction) {
 
 /** Доводит уже видимый соседний месяц до конца и оставляет его на месте. */
 function slideToMonth(direction) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = !motionOn("calendar");
   clearSlide();
   if (reduce) {
     changeMonth(direction);
@@ -2482,8 +2554,8 @@ function noteField(lesson, chips) {
 
 /**
  * Аккордеон: свёрнутая карточка — это кнопка, раскрытие не перезагружает список.
- * Высота анимируется через grid-template-rows в CSS, стрелка поворачивается
- * классом is-open. Повторный клик сворачивает ту же карточку.
+ * Высота растёт через grid-template-rows, страница при этом не прячется.
+ * Повторный клик сворачивает ту же карточку.
  * Внизу раскрытой карточки — номер этого занятия по предмету и сколько их ещё осталось.
  */
 function createLessonCard(lesson, index) {
@@ -2496,7 +2568,11 @@ function createLessonCard(lesson, index) {
     article.dataset.start = String(span[0]);
     article.dataset.end = String(span[1]);
   }
-  const past = lessonIsPast(lesson, formatISO(now), now.getHours() * 60 + now.getMinutes());
+  const today = formatISO(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const current = Boolean(span) && lesson.date === today && nowMinutes >= span[0] && nowMinutes < span[1];
+  if (current) article.classList.add("is-now");
+  const past = !current && lessonIsPast(lesson, today, nowMinutes);
   if (past) article.classList.add("is-past");
 
   const head = document.createElement("button");
@@ -2590,58 +2666,12 @@ function createLessonCard(lesson, index) {
   return article;
 }
 
-/** Раскрытие пары меняет только её высоту и не обрезает неон карточек. */
 function toggleLesson(article, panel, head) {
   const open = !article.classList.contains("is-open");
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.clearTimeout(dayBody._heightTimer);
-  if (dayBody._onHeight) {
-    dayBody.removeEventListener("transitionend", dayBody._onHeight);
-    dayBody._onHeight = null;
-  }
-  if (panel._onHeight) {
-    panel.removeEventListener("transitionend", panel._onHeight);
-    panel._onHeight = null;
-  }
-  if (reduce) {
-    article.classList.toggle("is-open", open);
-    panel.inert = !open;
-    head.setAttribute("aria-expanded", open ? "true" : "false");
-    panel.style.height = "";
-    panel.style.transition = "";
-    releaseDayHeight();
-    return;
-  }
-  const currentPanel = panel.getBoundingClientRect().height;
-  panel.style.transition = "none";
-  panel.style.height = "auto";
-  const full = panel.scrollHeight;
-  panel.style.height = `${currentPanel}px`;
   article.classList.toggle("is-open", open);
   panel.inert = !open;
   head.setAttribute("aria-expanded", open ? "true" : "false");
-  void panel.offsetHeight;
-  panel.style.transition = "height 0.36s cubic-bezier(0.22, 1, 0.36, 1)";
-  panel.style.height = open ? `${full}px` : "0px";
-  const done = (event) => {
-    if (event.propertyName !== "height") return;
-    panel.removeEventListener("transitionend", done);
-    panel._onHeight = null;
-    if (article.classList.contains("is-open")) {
-      panel.style.height = "";
-      panel.style.transition = "";
-    }
-    releaseDayHeight();
-  };
-  panel._onHeight = done;
-  panel.addEventListener("transitionend", done);
-  dayBody._heightTimer = window.setTimeout(() => {
-    if (article.classList.contains("is-open")) {
-      panel.style.height = "";
-      panel.style.transition = "";
-    }
-    releaseDayHeight();
-  }, 420);
+  if (dayBody.style.height) releaseDayHeight();
 }
 
 function releaseDayHeight() {
@@ -2661,19 +2691,41 @@ function releaseDayHeight() {
 }
 
 function placeDayContent(fragment, isEmpty) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = !motionOn("day");
   releaseDayHeight();
   const previous = dayBody.getBoundingClientRect().height;
+  if (reduce || previous < 2) {
+    emptyBox.hidden = !isEmpty;
+    lessonsBox.replaceChildren(fragment);
+    return;
+  }
+  const oldNodes = document.createDocumentFragment();
+  oldNodes.append(...lessonsBox.childNodes);
+  const emptyWas = emptyBox.hidden;
   emptyBox.hidden = !isEmpty;
   lessonsBox.replaceChildren(fragment);
-  if (reduce) return;
-  const next = dayBody.scrollHeight;
-  if (previous < 2 || Math.abs(previous - next) < 2) return;
-  document.documentElement.classList.add("day-sizing");
-  dayBody.classList.add("is-sizing");
+  const next = dayBody.getBoundingClientRect().height;
+  const fresh = document.createDocumentFragment();
+  fresh.append(...lessonsBox.childNodes);
+  lessonsBox.replaceChildren(oldNodes);
+  emptyBox.hidden = emptyWas;
+  if (Math.abs(previous - next) < 12) {
+    emptyBox.hidden = !isEmpty;
+    lessonsBox.replaceChildren(fresh);
+    if (reduce) return;
+    const fade = lessonsBox.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 220, easing: "ease" }
+    );
+    fade.onfinish = () => fade.cancel();
+    return;
+  }
+  emptyBox.hidden = !isEmpty;
+  lessonsBox.replaceChildren(fresh);
+  dayBody.style.overflow = "hidden";
   dayBody.style.height = `${previous}px`;
   window.requestAnimationFrame(() => {
-    dayBody.style.transition = "height 0.4s ease";
+    dayBody.style.transition = "height 0.32s cubic-bezier(0.22, 1, 0.36, 1)";
     dayBody.style.height = `${next}px`;
   });
   const done = (event) => {
@@ -2682,7 +2734,7 @@ function placeDayContent(fragment, isEmpty) {
   };
   dayBody._onHeight = done;
   dayBody.addEventListener("transitionend", done);
-  dayBody._heightTimer = window.setTimeout(releaseDayHeight, 480);
+  dayBody._heightTimer = window.setTimeout(releaseDayHeight, 420);
 }
 
 function renderDetails() {
@@ -2791,8 +2843,9 @@ function renderWeek() {
 }
 
 function scrollToSchedule() {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  results.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  const rect = dayTitle.getBoundingClientRect();
+  if (rect.top >= 0 && rect.bottom <= window.innerHeight) return;
+  results.scrollIntoView({ behavior: "auto", block: "start" });
 }
 
 function render() {
@@ -2804,12 +2857,28 @@ function render() {
   renderDetails();
 }
 
+function markSelectedDay() {
+  for (const button of calendar.querySelectorAll("[data-date]")) {
+    const on = button.dataset.date === state.selected;
+    button.classList.toggle("is-selected", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  syncTodayButton();
+}
+
 function selectDate(iso, shouldScroll) {
   const date = parseISO(iso);
+  const sameMonth = state.year === date.getFullYear() && state.month === date.getMonth();
   state.selected = iso;
   state.year = date.getFullYear();
   state.month = date.getMonth();
-  render();
+  if (sameMonth) {
+    markSelectedDay();
+    renderCountdown();
+    renderDetails();
+  } else {
+    render();
+  }
   if (shouldScroll) scrollToSchedule();
 }
 
@@ -2859,8 +2928,21 @@ function guardKeyboardFocus(event) {
 
 const overlayHide = new WeakMap();
 
-function motionReduced() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function motionEnabled(source, key) {
+  const motion = source && source.motion;
+  if (motion && typeof motion === "object" && Object.prototype.hasOwnProperty.call(motion, key)) {
+    return motion[key] !== false;
+  }
+  return !source || source.animations !== false;
+}
+
+function motionOn(key) {
+  return state.motion[key] !== false && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function applyMotion() {
+  const root = document.documentElement;
+  for (const key of MOTION_KEYS) root.classList.toggle(`no-a-${key}`, state.motion[key] === false);
 }
 
 /* Окно проявляется и уходит, а не появляется сразу. */
@@ -2876,7 +2958,7 @@ function showOverlay(overlay) {
     syncModal();
     return;
   }
-  if (motionReduced()) {
+  if (!motionOn("windows")) {
     overlay.classList.add("is-shown");
     syncModal();
     return;
@@ -2908,7 +2990,7 @@ function hideOverlay(overlay, done) {
     syncModal();
     if (done) done();
   };
-  if (motionReduced() || !overlay.classList.contains("is-shown")) {
+  if (!motionOn("windows") || !overlay.classList.contains("is-shown")) {
     finish();
     return;
   }
@@ -2928,27 +3010,37 @@ function closeOnBackdrop(overlay, close) {
   });
 }
 
-let scrollLocked = false;
-let lockedScroll = 0;
-
 function syncModal() {
   const open = !notice.hidden || !groupPicker.hidden || !pickMenu.hidden || !linkDialog.hidden || !settings.hidden || !installDialog.hidden || !feedbackDialog.hidden || !addDialog.hidden || !editDialog.hidden || !deleteDialog.hidden || !conflictDialog.hidden || !deletedDialog.hidden || !purgeDialog.hidden || !resetDayDialog.hidden;
-  if (open && !scrollLocked) {
-    lockedScroll = window.scrollY || document.documentElement.scrollTop || 0;
-    scrollLocked = true;
-    document.body.style.top = `-${lockedScroll}px`;
-    document.body.classList.add("modal-open");
-    return;
-  }
-  if (!open && scrollLocked) {
-    const y = lockedScroll;
-    scrollLocked = false;
-    document.body.classList.remove("modal-open");
-    document.body.style.top = "";
-    window.scrollTo(0, y);
-    return;
-  }
   document.body.classList.toggle("modal-open", open);
+  document.body.style.top = "";
+  document.body.style.position = "";
+  syncSheetScroll(open);
+}
+
+function holdSheetWheel(event) {
+  if (!document.body.classList.contains("modal-open")) return;
+  const overlay = event.target.closest(".overlay");
+  if (!overlay || overlay.hidden) return;
+  const modal = overlay.querySelector(".modal");
+  const scroller = modal && modal.contains(event.target) ? sheetScroller(event.target, modal) : null;
+  if (!scroller) event.preventDefault();
+}
+
+let sheetScrollBound = false;
+
+function syncSheetScroll(open) {
+  if (open && !sheetScrollBound) {
+    document.addEventListener("touchmove", holdSheetScroll, { passive: false });
+    document.addEventListener("wheel", holdSheetWheel, { passive: false });
+    sheetScrollBound = true;
+    return;
+  }
+  if (!open && sheetScrollBound) {
+    document.removeEventListener("touchmove", holdSheetScroll);
+    document.removeEventListener("wheel", holdSheetWheel);
+    sheetScrollBound = false;
+  }
 }
 
 /* Жест по окну не прокручивает расписание под ним. */
@@ -3155,6 +3247,9 @@ function syncSettingsControls() {
   showTeacher.checked = state.showTeacher;
   showSubgroup.checked = state.showSubgroup;
   showKind.checked = state.showKind;
+  for (const input of document.querySelectorAll("[data-motion]")) {
+    input.checked = state.motion[input.dataset.motion] !== false;
+  }
   if ([...settingsGroup.options].some((option) => option.value === state.group)) settingsGroup.value = state.group;
   if ([...settingsSubgroup.options].some((option) => option.value === state.subgroup)) settingsSubgroup.value = state.subgroup;
   warnOnOpen.checked = state.warnOnOpen;
@@ -3172,6 +3267,57 @@ function openSettings() {
   syncSettingsControls();
   syncCloudPanel();
   showOverlay(settings);
+}
+
+/** Высота раздела и окна меняются одним движением и при открытии, и при закрытии. */
+function finishSettingsBlock(block) {
+  window.clearTimeout(block._sheetTimer);
+  block._sheetTimer = 0;
+  if (block._sheetDone) {
+    block.removeEventListener("transitionend", block._sheetDone);
+    block._sheetDone = null;
+  }
+  const body = block.querySelector(".settings-block-body");
+  if (body) body.style.gridTemplateRows = "";
+  block.style.height = "";
+  block.style.transition = "";
+  block.style.overflow = "";
+}
+
+function animateSettingsBlock(block, from) {
+  if (!motionOn("windows")) {
+    finishSettingsBlock(block);
+    return;
+  }
+  window.clearTimeout(block._sheetTimer);
+  if (block._sheetDone) {
+    block.removeEventListener("transitionend", block._sheetDone);
+    block._sheetDone = null;
+  }
+  const body = block.querySelector(".settings-block-body");
+  const closing = !block.open;
+  if (closing && body) body.style.gridTemplateRows = "1fr";
+  block.style.transition = "none";
+  block.style.height = "auto";
+  block.style.overflow = "hidden";
+  if (closing && body) body.style.gridTemplateRows = "";
+  const to = block.offsetHeight;
+  if (closing && body) body.style.gridTemplateRows = "1fr";
+  block.style.height = `${from}px`;
+  if (Math.abs(to - from) < 1) {
+    finishSettingsBlock(block);
+    return;
+  }
+  void block.offsetHeight;
+  const done = (frame) => {
+    if (frame.target !== block || frame.propertyName !== "height") return;
+    finishSettingsBlock(block);
+  };
+  block._sheetDone = done;
+  block.addEventListener("transitionend", done);
+  block._sheetTimer = window.setTimeout(() => finishSettingsBlock(block), 460);
+  block.style.transition = "height 0.4s cubic-bezier(0.4, 0, 0.2, 1)";
+  block.style.height = `${to}px`;
 }
 
 function closeFeedback() {
@@ -3436,7 +3582,7 @@ function bindEvents() {
   });
   weekButton.addEventListener("click", () => {
     state.weekView = !state.weekView;
-    render();
+    renderDetails();
   });
 
   prevMonth.addEventListener("click", () => shiftMonth(-1));
@@ -3467,6 +3613,15 @@ function bindEvents() {
 
   settingsButton.addEventListener("click", openSettings);
   settingsClose.addEventListener("click", closeSettings);
+  settings.addEventListener("click", (event) => {
+    const summary = event.target.closest(".settings-block summary");
+    if (!summary || !motionOn("windows")) return;
+    const block = summary.parentElement;
+    const from = block.getBoundingClientRect().height;
+    block.style.transition = "none";
+    block.style.height = `${from}px`;
+    window.setTimeout(() => animateSettingsBlock(block, from), 0);
+  }, true);
   themeChoices.addEventListener("click", (event) => {
     const button = event.target.closest("[data-theme]");
     if (button) setThemeChoice(button.dataset.theme);
@@ -3512,6 +3667,13 @@ function bindEvents() {
     saveState();
     render();
   });
+  for (const input of document.querySelectorAll("[data-motion]")) {
+    input.addEventListener("change", () => {
+      state.motion[input.dataset.motion] = input.checked;
+      applyMotion();
+      saveState();
+    });
+  }
   warnOnOpen.addEventListener("change", () => {
     state.warnOnOpen = warnOnOpen.checked;
     document.documentElement.classList.toggle("no-entry-warn", !state.warnOnOpen);
@@ -3609,10 +3771,14 @@ function bindEvents() {
   closeOnBackdrop(resetDayDialog, closeResetDay);
   closeOnBackdrop(conflictDialog, closeConflict);
   document.addEventListener("pointerdown", dismissKeyboard);
-  document.addEventListener("touchstart", dismissKeyboard, { passive: false });
   document.addEventListener("touchstart", rememberSheetTouch, { passive: true });
-  document.addEventListener("touchmove", holdSheetScroll, { passive: false });
-  document.addEventListener("focusin", guardKeyboardFocus);
+  document.addEventListener("focusin", (event) => {
+    guardKeyboardFocus(event);
+    if (isTextField(event.target)) document.addEventListener("touchstart", dismissKeyboard, { passive: false });
+  });
+  document.addEventListener("focusout", (event) => {
+    if (isTextField(event.target)) document.removeEventListener("touchstart", dismissKeyboard);
+  });
 
   addOther.addEventListener("click", () => {
     addCustomSubject = !addCustomSubject;
@@ -3660,6 +3826,7 @@ function readPrefs(prefs) {
   }
   state.blockOrder = prefs.blockOrder === "calendar" ? "calendar" : "schedule";
   state.showKind = prefs.showKind !== false;
+  state.motion = Object.fromEntries(MOTION_KEYS.map((key) => [key, motionEnabled(prefs, key)]));
   state.warnOnOpen = prefs.warnOnOpen !== false;
   filtersSavedAt = Number(prefs.savedAt) || filtersSavedAt;
   const colors = prefs.colors && typeof prefs.colors === "object" ? prefs.colors : {};
@@ -3671,10 +3838,12 @@ function readPrefs(prefs) {
 async function init() {
   const prefs = loadPrefs();
   readPrefs(prefs);
+  applyMotion();
   applyTheme(resolvedScheme());
   applyLook();
   applyColors();
   syncFilterVisibility();
+  applySeason();
   if (tg) {
     tg.ready();
     if (typeof tg.expand === "function") tg.expand();
@@ -3703,7 +3872,6 @@ async function init() {
     syncModal();
   } else {
     showOverlay(notice);
-    noticeButton.focus({ preventScroll: true });
   }
   bindEvents();
   window.addEventListener("pagehide", () => {

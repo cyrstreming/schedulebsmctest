@@ -15,7 +15,7 @@
     index.html, styles.css, app.js, schedule_theory.json и schedule_practice.json
     должны лежать в одной папке. Открытие файла через file:// не загрузит JSON.
   -->
-  <link rel="stylesheet" href="styles.css?v=77">
+  <link rel="stylesheet" href="styles.css?v=119">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     /* Класс темы на html до отрисовки, чтобы фон не мигал. app.js дублирует класс на body. */
@@ -49,6 +49,9 @@
         dark = theme === "dark";
       }
       var root = document.documentElement;
+      var apple = /iPad|iPhone|iPod/.test(navigator.userAgent || "")
+        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (apple) root.classList.add("ios");
       root.classList.add(dark ? "theme-dark" : "theme-light");
       root.classList.add(prefs.look === "simple" ? "look-simple" : "look-standard");
       var colors = prefs.colors || {};
@@ -56,6 +59,15 @@
       if (colors.theory) root.style.setProperty("--c-theory", colors.theory);
       if (colors.split) root.style.setProperty("--c-split", colors.split);
       if (prefs.warnOnOpen === false) root.classList.add("no-entry-warn");
+      var motionKeys = ["lesson", "day", "calendar", "days", "windows"];
+      var motion = prefs.motion && typeof prefs.motion === "object" ? prefs.motion : null;
+      for (var mi = 0; mi < motionKeys.length; mi++) {
+        var motionKey = motionKeys[mi];
+        var motionOff = motion && Object.prototype.hasOwnProperty.call(motion, motionKey)
+          ? motion[motionKey] === false
+          : prefs.animations === false;
+        if (motionOff) root.classList.add("no-a-" + motionKey);
+      }
       var background = dark
         ? (prefs.look === "simple" ? "#141820" : "#05060a")
         : (prefs.look === "simple" ? "#f8fafd" : "#f4f6fb");
@@ -81,6 +93,7 @@
     <div id="error" class="notice" hidden></div>
 
     <div id="appContent" hidden>
+      <div class="garland" aria-hidden="true"></div>
       <header class="hero">
         <div class="logo" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22">
@@ -88,10 +101,11 @@
             <path d="M3.5 10h17" stroke="currentColor" stroke-width="1.8"></path>
             <path d="M8 3.5v4M16 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
           </svg>
+          <span class="flakes" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
         <div class="hero-copy">
           <div class="hero-title-row">
-            <h1>Расписание</h1>
+            <h1>Расписание<span class="flakes flakes-title" aria-hidden="true"><i></i><i></i><i></i></span></h1>
             <button type="button" id="currentPick" class="current-pick" hidden aria-haspopup="dialog" aria-controls="pickMenu"><span id="currentPickMain"></span><span id="currentPickSub" hidden></span></button>
           </div>
           <p>Занятия колледжа</p>
@@ -165,6 +179,8 @@
       </section>
 
       <section class="calendar" aria-label="Календарь">
+        <div class="garland" aria-hidden="true"></div>
+        <span class="flakes flakes-cal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <div class="cal-nav">
           <button type="button" class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -195,7 +211,8 @@
 
       <button type="button" class="btn btn-feedback" id="feedbackButton">Оставить отзыв / Ошибка</button>
       <p class="privacy">Приложение не собирает никакой информации о пользователях.</p>
-      <p class="app-version" id="appVersion">Версия: 1.75.77</p>
+      <p class="move-note">Приложение скоро переедет в нового бота</p>
+      <p class="app-version" id="appVersion">Версия: 1.106.119</p>
     </div>
   </div>
 
@@ -204,7 +221,7 @@
       <h2 id="linkTitle">Введите код</h2>
       <p class="hint">Код синхронизирует Telegram и этот ярлык. Телефон иногда сам стирает данные ярлыка, и без кода всё, что вы здесь изменили, может сразу пропасть.</p>
       <p class="hint">Код смотрите в Telegram: откройте расписание, нажмите «Скачать приложение» и в пункте 3 нажмите «Получить код». Он действует 10 минут.</p>
-      <p class="hint"><a id="linkTelegram" href="https://t.me/schedulebsmcbot?startapp" target="_blank" rel="noopener">Открыть приложение в Telegram</a></p>
+      <p class="hint"><a id="linkTelegram" href="https://t.me/testschedulebsbot?startapp" target="_blank" rel="noopener">Открыть приложение в Telegram</a></p>
       <form id="linkForm" class="sync-device">
         <label class="field"><span>Код из Telegram</span><input id="linkCodeInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 цифр"></label>
         <button type="submit" class="btn btn-primary">Продолжить</button>
@@ -278,24 +295,76 @@
         </button>
       </div>
 
-      <p class="field-label">Тема</p>
-      <div class="choice-row" id="themeChoices">
-        <button type="button" data-theme="system">Как в системе</button>
-        <button type="button" data-theme="light">Светлая</button>
-        <button type="button" data-theme="dark">Тёмная</button>
-      </div>
+      <details class="settings-block">
+        <summary>Внешний вид</summary>
+        <div class="settings-block-body"><div class="settings-block-inner">
+          <div>
+            <p class="field-label">Тема</p>
+            <div class="choice-row" id="themeChoices">
+              <button type="button" data-theme="system">Как в системе</button>
+              <button type="button" data-theme="light">Светлая</button>
+              <button type="button" data-theme="dark">Тёмная</button>
+            </div>
+          </div>
+          <div>
+            <p class="field-label">Сверху</p>
+            <div class="choice-row" id="orderChoices">
+              <button type="button" data-order="schedule">Расписание</button>
+              <button type="button" data-order="calendar">Календарь</button>
+            </div>
+          </div>
+          <div>
+            <p class="field-label">Списки на главном экране</p>
+            <div class="check-stack">
+              <label class="check-row"><span>Группа</span><span class="switch"><input type="checkbox" id="showGroup"><span></span></span></label>
+              <label class="check-row"><span>Подгруппа</span><span class="switch"><input type="checkbox" id="showSubgroup"><span></span></span></label>
+              <label class="check-row"><span>Преподаватель</span><span class="switch"><input type="checkbox" id="showTeacher"><span></span></span></label>
+            </div>
+          </div>
+          <div>
+            <p class="field-label">При входе</p>
+            <label class="check-row"><span>Предупреждение о неточности</span><span class="switch"><input type="checkbox" id="warnOnOpen"><span></span></span></label>
+          </div>
+          <div>
+            <p class="field-label">Цвета занятий</p>
+            <div class="color-grid">
+              <label>Практика <input type="color" id="colorPractice" value="#48d484"></label>
+              <label>Теория <input type="color" id="colorTheory" value="#3b8bfd"></label>
+              <label>Теория по подгруппам <input type="color" id="colorSplit" value="#d93b3b"></label>
+            </div>
+            <button type="button" class="btn btn-quiet" id="colorReset">Сбросить цвета</button>
+          </div>
+          <div>
+            <p class="field-label">Другое</p>
+            <label class="check-row"><span>Показывать тип занятия</span><span class="switch"><input type="checkbox" id="showKind"><span></span></span></label>
+          </div>
+          </div>
+        </div>
+      </details>
 
-      <p class="field-label">Вид</p>
-      <div class="choice-row" id="lookChoices">
-        <button type="button" data-look="standard">Стандартный</button>
-        <button type="button" data-look="simple">Упрощённый</button>
-      </div>
-
-      <p class="field-label">Сверху</p>
-      <div class="choice-row" id="orderChoices">
-        <button type="button" data-order="schedule">Расписание</button>
-        <button type="button" data-order="calendar">Календарь</button>
-      </div>
+      <details class="settings-block">
+        <summary>Оптимизация</summary>
+        <div class="settings-block-body"><div class="settings-block-inner">
+          <div>
+            <p class="field-label">Вид</p>
+            <div class="choice-row" id="lookChoices">
+              <button type="button" data-look="standard">Стандартный</button>
+              <button type="button" data-look="simple">Упрощённый</button>
+            </div>
+          </div>
+          <div>
+            <p class="field-label">Анимации</p>
+            <div class="check-stack">
+              <label class="check-row"><span>Раскрытие пары</span><span class="switch"><input type="checkbox" data-motion="lesson" checked><span></span></span></label>
+              <label class="check-row"><span>Смена дня и недели</span><span class="switch"><input type="checkbox" data-motion="day" checked><span></span></span></label>
+              <label class="check-row"><span>Листание календаря</span><span class="switch"><input type="checkbox" data-motion="calendar" checked><span></span></span></label>
+              <label class="check-row"><span>Подсветка</span><span class="switch"><input type="checkbox" data-motion="days" checked><span></span></span></label>
+              <label class="check-row"><span>Окна</span><span class="switch"><input type="checkbox" data-motion="windows" checked><span></span></span></label>
+            </div>
+          </div>
+          </div>
+        </div>
+      </details>
 
       <label class="field" id="settingsGroupField"><span>Группа</span>
         <div class="select-wrap"><select id="settingsGroup"></select></div>
@@ -311,14 +380,6 @@
         </div>
       </label>
 
-      <p class="field-label">Списки на главном экране</p>
-      <label class="check-row"><span>Группа</span><span class="switch"><input type="checkbox" id="showGroup"><span></span></span></label>
-      <label class="check-row"><span>Подгруппа</span><span class="switch"><input type="checkbox" id="showSubgroup"><span></span></span></label>
-      <label class="check-row"><span>Преподаватель</span><span class="switch"><input type="checkbox" id="showTeacher"><span></span></span></label>
-
-      <p class="field-label">При входе</p>
-      <label class="check-row"><span>Предупреждение о неточности</span><span class="switch"><input type="checkbox" id="warnOnOpen"><span></span></span></label>
-
       <div id="saveSettings">
         <p class="field-label">Сохранение</p>
         <p class="hint" id="retentionHint">Если не заходить в приложение месяц, все ваши изменения удаляются.</p>
@@ -330,17 +391,6 @@
           <p class="hint link-result" id="settingsLinkStatus"></p>
         </form>
       </div>
-
-      <p class="field-label">Цвета занятий</p>
-      <div class="color-grid">
-        <label>Практика <input type="color" id="colorPractice" value="#48d484"></label>
-        <label>Теория <input type="color" id="colorTheory" value="#3b8bfd"></label>
-        <label>Теория по подгруппам <input type="color" id="colorSplit" value="#d93b3b"></label>
-      </div>
-      <button type="button" class="btn btn-quiet" id="colorReset">Сбросить цвета</button>
-
-      <p class="field-label">Другое</p>
-      <label class="check-row"><span>Показывать тип занятия</span><span class="switch"><input type="checkbox" id="showKind"><span></span></span></label>
       </div>
     </div>
   </div>
@@ -579,7 +629,7 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=75"></script>
+  <script type="module" src="app.js?v=106"></script>
   <script>
     (function () {
       function fileVersion(url) {

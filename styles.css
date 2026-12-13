@@ -666,25 +666,26 @@ html.look-standard .week-short {
   gap: 10px;
 }
 
-/* Пока высота дня меняется, обрезка шире неона, поэтому свечение не становится квадратным. */
+/* Пока высота дня меняется, обрезка чуть шире тени карточки. */
 html.day-sizing { overflow-x: hidden; }
 
 #dayBody.is-sizing {
   box-sizing: content-box;
   overflow: hidden;
-  margin: -56px;
-  padding: 56px;
+  margin: -28px;
+  padding: 28px;
 }
 
 .lesson {
   position: relative;
+  contain: layout style;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left-width: 4px;
   border-left-color: var(--border);
   border-radius: 18px;
   box-shadow: var(--shadow);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .lesson.kind-practice { border-left-color: var(--c-practice); }
@@ -725,13 +726,6 @@ html.day-sizing { overflow-x: hidden; }
   color: color-mix(in srgb, var(--muted) 70%, var(--text));
   background: color-mix(in srgb, var(--past, var(--muted)) 16%, transparent);
   opacity: 0.7;
-}
-
-.lessons.is-fresh { animation: rise 0.28s ease; }
-
-@keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 .lesson-top {
@@ -855,6 +849,11 @@ html.day-sizing { overflow-x: hidden; }
   border-color: transparent;
 }
 
+html.winter .lesson-head,
+html.winter .countdown {
+  padding-top: 28px;
+}
+
 .lesson-head {
   width: 100%;
   display: flex;
@@ -946,15 +945,18 @@ html.theme-dark .legend span:nth-child(3) { color: var(--c-split-ink); }
 
 .lesson.is-open .chevron { transform: rotate(180deg); }
 
-/* Высоту карточки задаёт скрипт одним переходом, без скачков сетки. */
+/* Раскрытие через долю строки сетки: высота растёт плавно, без чтения scrollHeight. */
 .lesson-panel {
-  height: 0;
+  display: grid;
+  grid-template-rows: 0fr;
   overflow: hidden;
+  transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.lesson.is-open .lesson-panel { height: auto; }
+.lesson.is-open .lesson-panel { grid-template-rows: 1fr; }
 
 .lesson-panel-inner {
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -1316,6 +1318,67 @@ html:not(.in-telegram) .btn-install { display: none; }
   padding: 18px;
 }
 
+.settings-block {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.settings-block summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  font-size: 15px;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-block summary::-webkit-details-marker { display: none; }
+
+.settings-block summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-2px);
+  flex: 0 0 auto;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.settings-block[open] summary::after { transform: rotate(225deg) translateY(-2px); }
+
+.settings-block > .settings-block-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+}
+
+.settings-block[open] > .settings-block-body { grid-template-rows: 1fr; }
+
+.settings-block-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 12px;
+}
+
+.settings-block[open] > .settings-block-body > .settings-block-inner { padding-bottom: 14px; }
+
+.check-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-block-body .btn { margin-top: 8px; }
+
 .color-grid {
   display: grid;
   gap: 8px;
@@ -1521,6 +1584,8 @@ html.need-link #notice { display: none !important; }
 #settings .modal.settings-modal {
   overflow: hidden;
   padding: 0;
+  transform: none;
+  transition: none;
 }
 
 .modal-head {
@@ -1588,12 +1653,7 @@ textarea::placeholder { color: var(--faint); }
 }
 
 body.modal-open {
-  position: fixed;
-  left: 0;
-  right: 0;
-  width: 100%;
-  min-height: 100dvh;
-  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 @media (min-width: 640px) {
@@ -1616,38 +1676,22 @@ body.modal-open {
   .countdown,
   .time-fill,
   #dayBody,
-  .lessons,
   .overlay,
-  .overlay .modal { animation: none; transition: none; }
+  .overlay .modal,
+  .settings-block > .settings-block-body,
+  .settings-block summary::after { animation: none; transition: none; }
 }
 
-html.look-standard,
-html.look-standard body {
-  background:
-    radial-gradient(120% 320px at 0% calc(-40px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)), color-mix(in srgb, #3b8bfd 26%, transparent), transparent 70%),
-    radial-gradient(90% 280px at 100% calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)), color-mix(in srgb, #48d484 18%, transparent), transparent 68%),
-    var(--bg);
-}
+html.no-a-lesson .lesson-panel,
+html.no-a-lesson .chevron,
+html.no-a-days .day,
+html.no-a-windows .overlay,
+html.no-a-windows .overlay .modal,
+html.no-a-windows .settings-block > .settings-block-body,
+html.no-a-windows .settings-block summary::after { animation: none; transition: none; }
 
 html.look-standard .logo {
   box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-html.look-standard .lesson:not(.is-past) {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--glow, var(--accent)) 55%, transparent),
-    inset 0 0 28px color-mix(in srgb, var(--glow, var(--accent)) 16%, transparent);
-}
-
-html.look-standard .lesson.kind-practice { --glow: var(--c-practice); }
-html.look-standard .lesson.kind-theory { --glow: var(--c-theory); }
-html.look-standard .lesson.kind-split { --glow: var(--c-split); }
-
-html.look-standard .lesson.is-past {
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--past, var(--muted)) 22%, var(--surface)) 0%, color-mix(in srgb, var(--muted) 8%, var(--surface)) 48%, var(--surface) 100%);
-  border-left-color: color-mix(in srgb, var(--past, var(--muted)) 45%, var(--border));
-  box-shadow: inset 0 0 18px color-mix(in srgb, var(--past, var(--muted)) 12%, transparent);
 }
 
 html.look-standard .lesson.is-past .meta,
@@ -1660,11 +1704,6 @@ html.look-standard .lesson.is-past .badge:not(.badge-split):not(.badge-note):not
   color: var(--muted);
 }
 
-html.look-standard .countdown {
-  box-shadow: 0 0 24px color-mix(in srgb, currentColor 18%, transparent);
-}
-
-html.look-standard .calendar,
 html.look-standard select {
   box-shadow:
     var(--shadow),
@@ -1695,13 +1734,13 @@ html.theme-dark.look-standard {
     radial-gradient(72vw 56vh at 52% 70%, color-mix(in srgb, #f0d7a2 62%, white), transparent 86%);
 }
 
-html.theme-dark.look-standard,
-html.theme-dark.look-standard body {
+html.theme-dark.look-standard {
   background:
     radial-gradient(92vw 72vh at 30% 26%, var(--neon-a), transparent 82%),
     radial-gradient(88vw 68vh at 74% 46%, var(--neon-b), transparent 84%),
     radial-gradient(72vw 56vh at 52% 70%, var(--neon-c), transparent 86%),
     var(--bg);
+  background-attachment: fixed;
 }
 
 html.theme-dark .lesson,
@@ -1720,11 +1759,8 @@ html.theme-dark .stats {
 
 html.theme-dark .cal-viewport { background: transparent; }
 
-html.theme-dark.look-standard .lesson::after,
 html.theme-dark.look-standard .calendar::after,
 html.theme-dark.look-standard .countdown::after,
-html.theme-dark.look-standard .modal::after,
-html.theme-dark.look-standard .week-cell::after,
 html.theme-dark.look-standard .stats::after {
   content: "";
   position: absolute;
@@ -1733,7 +1769,6 @@ html.theme-dark.look-standard .stats::after {
   border-radius: inherit;
   padding: 1px;
   background: var(--rim);
-  background-attachment: fixed;
   pointer-events: none;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -1745,72 +1780,58 @@ html.theme-dark.look-standard .lesson:not(.is-past) {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
 }
 
-html.theme-dark .lesson.is-past,
-html.theme-dark.look-standard .lesson.is-past {
+html.theme-dark.look-standard .lesson.kind-practice:not(.is-past) {
+  box-shadow: -3px 0 6px color-mix(in srgb, var(--c-practice) 22%, transparent), 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+html.theme-dark.look-standard .lesson.kind-theory:not(.is-past) {
+  box-shadow: -3px 0 6px color-mix(in srgb, var(--c-theory) 22%, transparent), 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+html.theme-dark.look-standard .lesson.kind-split:not(.is-past) {
+  box-shadow: -3px 0 6px color-mix(in srgb, var(--c-split) 22%, transparent), 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+html.theme-dark .lesson.is-past {
   background: rgba(10, 12, 18, 0.1);
   box-shadow: none;
   opacity: 0.48;
 }
 
-html.theme-dark.look-standard .lesson.is-past::after { opacity: 0.28; }
+html.theme-dark.look-standard .lesson.is-past {
+  background: rgba(16, 18, 26, 0.74);
+  box-shadow: none;
+  opacity: 0.48;
+}
+
+html.theme-dark.look-standard .lesson {
+  background: rgba(16, 18, 26, 0.74);
+  border-color: rgba(206, 218, 234, 0.22);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.theme-dark.look-standard .week-cell {
+  background: rgba(18, 20, 28, 0.74);
+  border-color: rgba(206, 218, 234, 0.2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.ios.theme-dark.look-standard .lesson,
+html.ios.theme-dark.look-standard .week-cell {
+  background: rgba(16, 18, 26, 0.52);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+}
+
+html.ios.theme-dark.look-standard .lesson.is-past {
+  background: rgba(16, 18, 26, 0.52);
+}
 
 html.theme-dark .lesson.kind-practice { border-left-color: var(--c-practice); }
 html.theme-dark .lesson.kind-theory { border-left-color: var(--c-theory); }
 html.theme-dark .lesson.kind-split { border-left-color: var(--c-split); }
-
-html.theme-dark.look-standard .lesson.kind-practice::before,
-html.theme-dark.look-standard .lesson.kind-theory::before,
-html.theme-dark.look-standard .lesson.kind-split::before,
-html.theme-light.look-standard .lesson.kind-practice::before,
-html.theme-light.look-standard .lesson.kind-theory::before,
-html.theme-light.look-standard .lesson.kind-split::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -22px -46px -22px 22%;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0.85;
-}
-
-html.theme-dark.look-standard .lesson.kind-practice::before,
-html.theme-light.look-standard .lesson.kind-practice::before {
-  background: radial-gradient(closest-side at 78% 50%, color-mix(in srgb, var(--c-practice) 20%, transparent), transparent 72%);
-}
-
-html.theme-dark.look-standard .lesson.kind-theory::before,
-html.theme-light.look-standard .lesson.kind-theory::before {
-  background: radial-gradient(closest-side at 78% 50%, color-mix(in srgb, var(--c-theory) 20%, transparent), transparent 72%);
-}
-
-html.theme-dark.look-standard .lesson.kind-split::before,
-html.theme-light.look-standard .lesson.kind-split::before {
-  background: radial-gradient(closest-side at 78% 50%, color-mix(in srgb, var(--c-split) 20%, transparent), transparent 72%);
-}
-
-html.theme-dark.look-standard .lesson.is-past::before,
-html.theme-light.look-standard .lesson.is-past::before { opacity: 0.35; }
-
-html.theme-dark.look-standard .lesson.kind-practice:not(.is-past) {
-  box-shadow:
-    -6px 0 16px color-mix(in srgb, var(--c-practice) 50%, transparent),
-    10px 0 28px color-mix(in srgb, var(--c-practice) 12%, transparent),
-    0 10px 28px rgba(0, 0, 0, 0.28);
-}
-
-html.theme-dark.look-standard .lesson.kind-theory:not(.is-past) {
-  box-shadow:
-    -6px 0 16px color-mix(in srgb, var(--c-theory) 55%, transparent),
-    10px 0 28px color-mix(in srgb, var(--c-theory) 12%, transparent),
-    0 10px 28px rgba(0, 0, 0, 0.28);
-}
-
-html.theme-dark.look-standard .lesson.kind-split:not(.is-past) {
-  box-shadow:
-    -6px 0 16px color-mix(in srgb, var(--c-split) 50%, transparent),
-    10px 0 28px color-mix(in srgb, var(--c-split) 12%, transparent),
-    0 10px 28px rgba(0, 0, 0, 0.28);
-}
 
 /* Светлая тема: тот же неон и стекло, фон остаётся светлым. */
 html.theme-light.look-standard {
@@ -1823,14 +1844,16 @@ html.theme-light.look-standard {
     radial-gradient(72vw 56vh at 52% 70%, color-mix(in srgb, #e7c27a 55%, white), transparent 86%);
 }
 
-html.theme-light.look-standard,
-html.theme-light.look-standard body {
+html.theme-light.look-standard {
   background:
     radial-gradient(92vw 72vh at 30% 26%, var(--neon-a), transparent 82%),
     radial-gradient(88vw 68vh at 74% 46%, var(--neon-b), transparent 84%),
     radial-gradient(72vw 56vh at 52% 70%, var(--neon-c), transparent 86%),
     var(--bg);
+  background-attachment: fixed;
 }
+
+html.look-standard body { background: transparent; }
 
 html.theme-light .lesson,
 html.theme-light .calendar,
@@ -1848,12 +1871,81 @@ html.theme-light .stats {
 
 html.theme-light .cal-viewport { background: transparent; }
 
-html.theme-light.look-standard .lesson::after,
 html.theme-light.look-standard .calendar::after,
 html.theme-light.look-standard .countdown::after,
-html.theme-light.look-standard .modal::after,
-html.theme-light.look-standard .week-cell::after,
 html.theme-light.look-standard .stats::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--rim);
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+html.theme-light.look-standard .lesson:not(.is-past) {
+  box-shadow: 0 10px 28px rgba(18, 24, 38, 0.06);
+}
+
+html.theme-light.look-standard .lesson.kind-practice:not(.is-past) {
+  box-shadow: -3px 0 6px color-mix(in srgb, var(--c-practice) 16%, transparent), 0 10px 28px rgba(18, 24, 38, 0.06);
+}
+
+html.theme-light.look-standard .lesson.kind-theory:not(.is-past) {
+  box-shadow: -3px 0 6px color-mix(in srgb, var(--c-theory) 16%, transparent), 0 10px 28px rgba(18, 24, 38, 0.06);
+}
+
+html.theme-light.look-standard .lesson.kind-split:not(.is-past) {
+  box-shadow: -3px 0 6px color-mix(in srgb, var(--c-split) 16%, transparent), 0 10px 28px rgba(18, 24, 38, 0.06);
+}
+
+html.theme-light .lesson.is-past {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+  opacity: 0.5;
+}
+
+html.theme-light.look-standard .lesson.is-past {
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: none;
+  opacity: 0.5;
+}
+
+html.theme-light.look-standard .lesson {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(150, 166, 190, 0.38);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.theme-light.look-standard .week-cell {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(150, 166, 190, 0.34);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.ios.theme-light.look-standard .lesson,
+html.ios.theme-light.look-standard .week-cell {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+}
+
+html.ios.theme-light.look-standard .lesson.is-past {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+html.ios.look-standard .lesson::after,
+html.ios.look-standard .week-cell::after,
+html.ios.look-standard .calendar::after,
+html.ios.look-standard .countdown::after,
+html.ios.look-standard .stats::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1869,42 +1961,25 @@ html.theme-light.look-standard .stats::after {
   mask-composite: exclude;
 }
 
-html.theme-light.look-standard .lesson:not(.is-past) {
-  box-shadow: 0 10px 28px rgba(18, 24, 38, 0.06);
-}
-
-html.theme-light .lesson.is-past,
-html.theme-light.look-standard .lesson.is-past {
-  background: rgba(255, 255, 255, 0.22);
-  box-shadow: none;
-  opacity: 0.5;
-}
-
-html.theme-light.look-standard .lesson.is-past::after { opacity: 0.35; }
+html.ios.theme-dark.look-standard .lesson::after { opacity: 0.42; }
+html.ios.theme-dark.look-standard .lesson.is-past::after { opacity: 0.28; }
+html.ios.theme-light.look-standard .lesson::after { opacity: 0.4; }
+html.ios.theme-light.look-standard .lesson.is-past::after { opacity: 0.35; }
 
 html.theme-light .lesson.kind-practice { border-left-color: var(--c-practice); }
 html.theme-light .lesson.kind-theory { border-left-color: var(--c-theory); }
 html.theme-light .lesson.kind-split { border-left-color: var(--c-split); }
 
-html.theme-light.look-standard .lesson.kind-practice:not(.is-past) {
-  box-shadow:
-    -6px 0 16px color-mix(in srgb, var(--c-practice) 42%, transparent),
-    10px 0 26px color-mix(in srgb, var(--c-practice) 10%, transparent),
-    0 10px 28px rgba(18, 24, 38, 0.06);
+html.theme-dark .modal {
+  background: #10141c;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
-html.theme-light.look-standard .lesson.kind-theory:not(.is-past) {
-  box-shadow:
-    -6px 0 16px color-mix(in srgb, var(--c-theory) 48%, transparent),
-    10px 0 26px color-mix(in srgb, var(--c-theory) 10%, transparent),
-    0 10px 28px rgba(18, 24, 38, 0.06);
-}
-
-html.theme-light.look-standard .lesson.kind-split:not(.is-past) {
-  box-shadow:
-    -6px 0 16px color-mix(in srgb, var(--c-split) 42%, transparent),
-    10px 0 26px color-mix(in srgb, var(--c-split) 10%, transparent),
-    0 10px 28px rgba(18, 24, 38, 0.06);
+html.theme-light .modal {
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Упрощённый вид без неона: панели плотнее и светлее, чтобы не терялись на фоне. */
@@ -1994,4 +2069,105 @@ html.theme-light.look-simple .week-cell.is-selected {
   background: color-mix(in srgb, var(--accent) 14%, #ffffff);
   border-color: var(--accent);
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.move-note {
+  margin: 16px 0 0;
+  text-align: center;
+  color: #ffe14a;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+html.theme-light .move-note { color: #c9a000; }
+
+.garland,
+.flakes { display: none; }
+
+html.winter {
+  --flake: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%280%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --flake-a: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%2818%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --flake-b: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%2834%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --flake-c: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20transform%3D%22rotate%2850%2016%2016%29%22%3E%3Cpath%20fill%3D%22%23f7fbff%22%20fill-opacity%3D%221%22%20d%3D%22M16.00%2C13.80L13.95%2C9.80L14.95%2C9.30L13.65%2C4.80L16.00%2C1.80L18.35%2C4.80L17.05%2C9.30L18.05%2C9.80ZM15.30%2C8.60L10.60%2C5.40L11.85%2C3.95L15.85%2C6.80ZM16.70%2C8.60L21.40%2C5.40L20.15%2C3.95L16.15%2C6.80ZM17.91%2C14.90L20.34%2C11.12L21.28%2C11.74L24.52%2C8.36L28.30%2C8.90L26.87%2C12.44L22.33%2C13.56L22.39%2C14.68ZM22.06%2C11.69L22.48%2C6.02L24.36%2C6.38L23.89%2C11.27ZM22.76%2C12.91L27.88%2C15.38L28.51%2C13.57L24.04%2C11.53ZM17.91%2C17.10L22.39%2C17.32L22.33%2C18.44L26.87%2C19.56L28.30%2C23.10L24.52%2C23.64L21.28%2C20.26L20.34%2C20.88ZM22.76%2C19.09L27.88%2C16.62L28.51%2C18.43L24.04%2C20.47ZM22.06%2C20.31L22.48%2C25.98L24.36%2C25.62L23.89%2C20.73ZM16.00%2C18.20L18.05%2C22.20L17.05%2C22.70L18.35%2C27.20L16.00%2C30.20L13.65%2C27.20L14.95%2C22.70L13.95%2C22.20ZM16.70%2C23.40L21.40%2C26.60L20.15%2C28.05L16.15%2C25.20ZM15.30%2C23.40L10.60%2C26.60L11.85%2C28.05L15.85%2C25.20ZM14.09%2C17.10L11.66%2C20.88L10.72%2C20.26L7.48%2C23.64L3.70%2C23.10L5.13%2C19.56L9.67%2C18.44L9.61%2C17.32ZM9.94%2C20.31L9.52%2C25.98L7.64%2C25.62L8.11%2C20.73ZM9.24%2C19.09L4.12%2C16.62L3.49%2C18.43L7.96%2C20.47ZM14.09%2C14.90L9.61%2C14.68L9.67%2C13.56L5.13%2C12.44L3.70%2C8.90L7.48%2C8.36L10.72%2C11.74L11.66%2C11.12ZM9.24%2C12.91L4.12%2C15.38L3.49%2C13.57L7.96%2C11.53ZM9.94%2C11.69L9.52%2C6.02L7.64%2C6.38L8.11%2C11.27ZM16.00%2C13.40L18.25%2C14.70L18.25%2C17.30L16.00%2C18.60L13.75%2C17.30L13.75%2C14.70Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+
+html.winter .garland {
+  display: block;
+  width: 100%;
+  aspect-ratio: 960 / 177;
+  margin: 0 0 4px;
+  background: url("garland.png?v=114") center / 100% 100% no-repeat;
+}
+
+html.winter .calendar { position: relative; }
+
+html.winter .calendar .garland { margin-bottom: 0; }
+
+html.winter .logo,
+html.winter .hero h1,
+html.winter .countdown { position: relative; }
+
+html.winter .hero h1 { display: inline-block; }
+
+html.winter .flakes { display: block; pointer-events: none; }
+
+html.winter .flakes i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: var(--flake) center / contain no-repeat;
+}
+
+html.winter .logo .flakes { position: absolute; inset: -6px -8px auto auto; width: 34px; height: 28px; }
+
+html.winter .logo .flakes i:nth-child(1) { top: 0; right: 0; width: 15px; height: 15px; }
+
+html.winter .logo .flakes i:nth-child(2) { top: 14px; left: 0; width: 11px; height: 11px; }
+
+html.winter .logo .flakes i:nth-child(3) { right: 2px; bottom: 0; width: 9px; height: 9px; }
+
+html.winter .flakes-title {
+  position: absolute;
+  left: 0;
+  top: -10px;
+  width: 100%;
+  height: 18px;
+}
+
+html.winter .flakes-title i:nth-child(1) { left: 8px; top: 2px; width: 14px; height: 14px; }
+
+html.winter .flakes-title i:nth-child(2) { left: 52px; top: 0; width: 11px; height: 11px; }
+
+html.winter .flakes-title i:nth-child(3) { left: 98px; top: 4px; width: 13px; height: 13px; }
+
+html.winter .flakes-cal {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  height: 48px;
+}
+
+html.winter .flakes-cal i:nth-child(1) { left: 2px; top: 2px; }
+
+html.winter .flakes-cal i:nth-child(2) { left: 28%; top: 16px; width: 12px; height: 12px; }
+
+html.winter .flakes-cal i:nth-child(3) { left: 62%; top: 6px; width: 13px; height: 13px; }
+
+html.winter .flakes-cal i:nth-child(4) { right: 2px; top: 18px; width: 12px; height: 12px; }
+
+html.winter .lesson::before,
+html.winter .countdown::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(198, 230, 255, 0.75);
+  background-image: var(--flake), var(--flake-a), var(--flake-b), var(--flake-c), var(--flake), var(--flake-b), var(--flake-a), var(--flake-c), var(--flake), var(--flake-a), var(--flake-b);
+  background-repeat: no-repeat;
+  background-size: 20px 20px, 16px 16px, 23px 23px, 17px 17px, 20px 20px, 15px 15px, 22px 22px, 17px 17px, 20px 20px, 16px 16px, 19px 19px;
+  background-position: 6% 3px, 15% 8px, 24% 2px, 33% 8px, 42% 4px, 51% 9px, 60% 2px, 69% 8px, 78% 4px, 86% 8px, 94% 3px;
+  pointer-events: none;
 }
