@@ -4184,13 +4184,13 @@ async function loadRank() {
         top = Array.isArray(data.top) ? data.top : [];
         me = Number(data.me) || null;
         paintPrize(data.prize || null);
-        const serverScore = Number.isFinite(Number(data.score))
-          ? Number(data.score)
-          : (me && me <= top.length ? Number(top[me - 1].score) || 0 : 0);
-        if (serverScore > tree.score) {
-          tree.score = serverScore;
-          saveTree();
-          paintScore();
+        if (me && Number.isFinite(Number(data.score))) {
+          const serverScore = Number(data.score);
+          if (serverScore !== tree.score) {
+            tree.score = serverScore;
+            saveTree();
+            paintScore();
+          }
         }
       }
     } catch (error) { /* локальный список ниже */ }
