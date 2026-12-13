@@ -3795,6 +3795,7 @@ function bindEvents() {
 
 function showFatal(message) {
   loader.hidden = true;
+  revealTabs();
   appContent.hidden = true;
   errorBox.hidden = false;
   errorBox.textContent = message;
@@ -3923,6 +3924,7 @@ async function init() {
     if (state.teacher !== "all") state.subgroup = "all";
     teacherSelect.value = state.teacher;
     loader.hidden = true;
+    revealTabs();
 
     const returning = stored.pickerReset === 2 && (groups.includes(stored.group) || state.teacher !== "all");
     entryReady = () => {
@@ -3951,4 +3953,529 @@ async function init() {
   }
 }
 
+const TREE_KEY = "college-schedule-tree";
+const TREE_ID_KEY = "college-schedule-tree-id";
+const RARITIES = [
+  { name: "Легендарная", color: "#ffe14a", chance: 1, points: 150, ids: [32, 33] },
+  { name: "Великолепная", color: "#ff4d4d", chance: 5, points: 100, ids: [30, 31] },
+  { name: "Очень хорошая", color: "#ff7ad9", chance: 15, points: 50, ids: [27, 28, 29] },
+  { name: "Хорошая", color: "#b07cff", chance: 20, points: 25, ids: [22, 23, 24, 25, 26] },
+  { name: "Средняя", color: "#3dcc6e", chance: 25, points: 15, ids: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
+  { name: "Обычная", color: "#f7fbff", chance: 34, points: 10, ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+];
+const BALL_SLOTS = [[20, 49, -8], [28, 43, 16], [32, 58, -14], [40, 37, 9], [44, 64, -18], [52, 46, 12], [57, 33, -6], [62, 67, 17], [70, 41, -13], [76, 56, 7]];
+let tree = { score: 0, gifts: 0, owned: [], balls: [], star: 0, found: [], daily: "" };
+let giftsClosed = false;
+let treeInv = "balls";
+let treePrize = null;
+let treeOpening = false;
+
+function loadTree() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TREE_KEY) || "");
+    if (parsed && typeof parsed === "object") tree = { ...tree, ...parsed };
+  } catch (error) { /* пустое сохранение */ }
+  tree.owned = Array.isArray(tree.owned) ? tree.owned.map(Number).filter(Boolean) : [];
+  const rawBalls = Array.isArray(tree.balls) ? tree.balls : [];
+  tree.balls = Array.from({ length: 10 }, (_, index) => Number(rawBalls[index]) || 0);
+  tree.found = Array.isArray(tree.found) ? tree.found : [];
+  tree.star = Number(tree.star) || 0;
+  tree.score = Number(tree.score) || 0;
+  tree.gifts = Number(tree.gifts) || 0;
+}
+
+function saveTree() {
+  try { localStorage.setItem(TREE_KEY, JSON.stringify(tree)); } catch (error) { /* приватный режим */ }
+}
+
+function treeId() {
+  let id = "";
+  try { id = localStorage.getItem(TREE_ID_KEY) || ""; } catch (error) { id = ""; }
+  if (!id) {
+    id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { localStorage.setItem(TREE_ID_KEY, id); } catch (error) { /* останется на этот запуск */ }
+  }
+  return id;
+}
+
+function ruCount(n, one, few, many) {
+  const n10 = n % 10;
+  const n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return one;
+  if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
+  return many;
+}
+
+function rarityOf(id) {
+  return RARITIES.find((rarity) => rarity.ids.includes(Number(id))) || RARITIES[RARITIES.length - 1];
+}
+
+function rollOrnament() {
+  let cursor = Math.random() * 100;
+  let index = RARITIES.length - 1;
+  for (let i = 0; i < RARITIES.length; i++) {
+    cursor -= RARITIES[i].chance;
+    if (cursor < 0) { index = i; break; }
+  }
+  const owned = new Set(tree.owned);
+  const freeIds = (rarity) => rarity.ids.filter((id) => !owned.has(id));
+  let pool = freeIds(RARITIES[index]);
+  for (let i = index + 1; i < RARITIES.length && !pool.length; i++) pool = freeIds(RARITIES[i]);
+  for (let i = index - 1; i >= 0 && !pool.length; i--) pool = freeIds(RARITIES[i]);
+  if (!pool.length) return null;
+  const id = pool[Math.floor(Math.random() * pool.length)];
+  return { id, rarity: rarityOf(id) };
+}
+
+function treeHeaders() {
+  const headers = cloudAuthHeaders() || { "content-type": "application/json" };
+  headers["x-tree-id"] = treeId();
+  return headers;
+}
+
+function paintScore() {
+  const node = document.getElementById("treeScore");
+  if (node) node.textContent = `Рейтинг ёлочки: ${tree.score}`;
+}
+
+function paintDot() {
+  const hidden = tree.gifts < 1;
+  const bag = document.getElementById("treeDot");
+  const tab = document.getElementById("treeTabDot");
+  if (bag) bag.hidden = hidden;
+  if (tab) tab.hidden = hidden;
+}
+
+function paintHang() {
+  const hang = document.getElementById("treeHang");
+  if (!hang) return;
+  hang.replaceChildren();
+  tree.balls.forEach((id, index) => {
+    const slot = BALL_SLOTS[index];
+    if (!id || !slot) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tree-ornament";
+    button.style.top = `${slot[0]}%`;
+    button.style.left = `${slot[1]}%`;
+    button.style.transform = `translate(-50%, -50%) rotate(${slot[2]}deg)`;
+    button.style.setProperty("--glow", rarityOf(id).color);
+    button.dataset.index = String(index);
+    const image = document.createElement("img");
+    image.src = `tree/${id}.png`;
+    image.alt = "";
+    button.append(image);
+    hang.append(button);
+  });
+  if (tree.star) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tree-ornament is-star";
+    button.style.top = "6%";
+    button.style.left = "50%";
+    button.style.setProperty("--glow", rarityOf(tree.star).color);
+    button.dataset.star = "1";
+    const image = document.createElement("img");
+    image.src = `tree/${tree.star}.png`;
+    image.alt = "";
+    button.append(image);
+    hang.append(button);
+  }
+}
+
+function giftsEnded(day) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ""));
+  if (!match) return false;
+  return Number(match[2]) !== 12;
+}
+
+function paintGifts() {
+  for (const button of document.querySelectorAll(".gift-spot")) {
+    const found = tree.found.includes(button.dataset.gift);
+    button.hidden = found || giftsClosed;
+    button.classList.toggle("is-gone", found);
+  }
+}
+
+function paintInv() {
+  const box = document.getElementById("treeInv");
+  const hint = document.getElementById("treeInvHint");
+  if (!box || !hint) return;
+  const stars = treeInv === "stars";
+  const ids = tree.owned
+    .filter((id) => (rarityOf(id) === RARITIES[0]) === stars)
+    .sort((a, b) => RARITIES.indexOf(rarityOf(a)) - RARITIES.indexOf(rarityOf(b)) || a - b);
+  const hung = tree.balls.filter(Boolean).length;
+  hint.textContent = stars
+    ? "Можно повесить одну звезду."
+    : `Шарики на ёлке: ${hung} из 10. Нажатие на шарик ёлки снимает его.`;
+  box.replaceChildren();
+  if (!ids.length) {
+    hint.textContent = stars ? "Звёзд пока нет." : "Шариков пока нет.";
+    return;
+  }
+  for (const id of ids) {
+    const rarity = rarityOf(id);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.id = String(id);
+    button.style.background = `color-mix(in srgb, ${rarity.color} 28%, transparent)`;
+    button.style.borderColor = `color-mix(in srgb, ${rarity.color} 48%, transparent)`;
+    const image = document.createElement("img");
+    image.src = `tree/${id}.png`;
+    image.alt = rarity.name;
+    button.append(image);
+    box.append(button);
+  }
+}
+
+function revealTabs() {
+  const bar = document.getElementById("tabbar");
+  if (bar) bar.hidden = false;
+}
+
+function showTab(name) {
+  const treeTab = name === "tree";
+  document.documentElement.classList.toggle("tab-tree", treeTab);
+  for (const button of document.querySelectorAll("#tabbar button")) {
+    const on = button.dataset.tab === name;
+    button.classList.toggle("is-on", on);
+    if (on) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+}
+
+function paintPrize(info) {
+  treePrize = info;
+  const button = document.getElementById("treePrizeButton");
+  if (!button) return;
+  if (!info || !info.mine || info.claimed || info.declined) {
+    button.hidden = true;
+    return;
+  }
+  button.hidden = false;
+  button.textContent = `Получить подарок за ${info.place} место в рейтинге`;
+}
+
+async function pushScore() {
+  const url = syncUrl();
+  if (!url) return;
+  try {
+    await fetch(`${url}/v1/tree`, {
+      method: "POST",
+      headers: treeHeaders(),
+      body: JSON.stringify({ score: tree.score }),
+      cache: "no-store"
+    });
+  } catch (error) { /* рейтинг обновится при следующем открытии */ }
+}
+
+async function loadRank() {
+  const list = document.getElementById("treeRankList");
+  const place = document.getElementById("treePlace");
+  let top = [];
+  let me = null;
+  const url = syncUrl();
+  if (url) {
+    try {
+      const response = await fetch(`${url}/v1/tree`, { headers: treeHeaders(), cache: "no-store" });
+      if (response.ok) {
+        const data = await response.json();
+        top = Array.isArray(data.top) ? data.top : [];
+        me = Number(data.me) || null;
+        paintPrize(data.prize || null);
+      }
+    } catch (error) { /* локальный список ниже */ }
+  }
+  if (!top.length && tree.score > 0) {
+    top = [{ score: tree.score }];
+    me = 1;
+  }
+  if (place) {
+    const label = !me ? "—" : me > 50 ? "50+" : String(me);
+    place.textContent = `Ваше место в рейтинге: ${label}`;
+  }
+  if (!list) return;
+  list.replaceChildren();
+  top.slice(0, 50).forEach((row, index) => {
+    const item = document.createElement("li");
+    const rank = index + 1;
+    if (rank <= 3) item.className = `place-${rank}`;
+    const name = document.createElement("span");
+    name.textContent = `${rank} место`;
+    const score = document.createElement("span");
+    score.textContent = String(row.score || 0);
+    item.append(name, score);
+    list.append(item);
+  });
+}
+
+async function grantDaily() {
+  const day = await serverDay();
+  giftsClosed = giftsEnded(day);
+  paintGifts();
+  if (giftsClosed || !day || tree.daily === day) return;
+  tree.daily = day;
+  tree.gifts += 1;
+  saveTree();
+  paintDot();
+}
+
+function takeGift(button) {
+  if (giftsClosed) return;
+  const id = button.dataset.gift;
+  if (!id || tree.found.includes(id)) return;
+  tree.found.push(id);
+  tree.gifts += 1;
+  saveTree();
+  paintDot();
+  button.classList.add("is-gone");
+  const hide = () => { button.hidden = true; };
+  if (!motionOn("windows")) hide();
+  else window.setTimeout(hide, 800);
+}
+
+function showDrop(drop, text) {
+  const gift = document.getElementById("treeOpenGift");
+  const prize = document.getElementById("treeOpenPrize");
+  const image = document.getElementById("treeOpenImg");
+  const points = document.getElementById("treeOpenPoints");
+  const slow = motionOn("windows");
+  prize.hidden = true;
+  prize.classList.remove("is-in");
+  gift.hidden = false;
+  gift.classList.remove("is-out");
+  points.textContent = "";
+  return new Promise((resolve) => {
+    window.setTimeout(() => {
+      gift.classList.add("is-out");
+      window.setTimeout(() => {
+        gift.hidden = true;
+        image.src = `tree/${drop.id}.png`;
+        image.alt = drop.rarity.name;
+        prize.style.setProperty("--glow", drop.rarity.color);
+        prize.hidden = false;
+        prize.classList.remove("is-in");
+        if (slow) void prize.offsetWidth;
+        prize.classList.add("is-in");
+        points.textContent = text;
+        window.setTimeout(resolve, slow ? 1400 : 0);
+      }, slow ? 1100 : 0);
+    }, 40);
+  });
+}
+
+function paintOpenCount() {
+  const node = document.getElementById("treeOpenCount");
+  const one = document.getElementById("treeOpenOne");
+  const all = document.getElementById("treeOpenAll");
+  const has = tree.gifts > 0;
+  if (node) node.textContent = `У вас есть ${tree.gifts} ${ruCount(tree.gifts, "подарок", "подарка", "подарков")}`;
+  if (one) {
+    one.disabled = !has;
+    one.classList.toggle("btn-primary", has);
+  }
+  if (all) {
+    all.disabled = !has;
+    all.classList.toggle("btn-primary", tree.gifts > 1);
+  }
+}
+
+async function openGifts(all) {
+  if (treeOpening) return;
+  const total = all ? tree.gifts : Math.min(1, tree.gifts);
+  if (!total) return;
+  treeOpening = true;
+  let added = 0;
+  let opened = 0;
+  for (let i = 0; i < total && treeOpening; i++) {
+    const drop = rollOrnament();
+    if (!drop) break;
+    tree.gifts -= 1;
+    tree.owned.push(drop.id);
+    tree.score += drop.rarity.points;
+    added += drop.rarity.points;
+    opened += 1;
+    saveTree();
+    paintScore();
+    paintDot();
+    paintOpenCount();
+    const line = `К рейтингу ёлочки добавлено ${drop.rarity.points} ${ruCount(drop.rarity.points, "очко", "очка", "очков")}.`;
+    await showDrop(drop, line);
+  }
+  treeOpening = false;
+  paintHang();
+  if (opened > 1) {
+    const points = document.getElementById("treeOpenPoints");
+    if (points) points.textContent = `К рейтингу ёлочки добавлено ${added} ${ruCount(added, "очко", "очка", "очков")}.`;
+  }
+  if (!opened) {
+    const points = document.getElementById("treeOpenPoints");
+    if (points) points.textContent = "Все украшения уже собраны.";
+  }
+  pushScore();
+}
+
+function openPrizeDialog() {
+  if (!treePrize || !treePrize.mine) return;
+  const place = Number(treePrize.place) || 1;
+  const next = place === 1 ? "второму" : "третьему";
+  const text = document.getElementById("treePrizeText");
+  const pass = document.getElementById("treePassButton");
+  const form = document.getElementById("treePrizeForm");
+  text.textContent = place < 3
+    ? "Напишите ваш ник в телеграме, чтобы вам выслали подарок. Если вы хотите отказаться от подарка нажмите кнопку «Передать подарок " + next + " месту»."
+    : "Напишите ваш ник в телеграме, чтобы вам выслали подарок.";
+  pass.textContent = place < 3 ? `Передать подарок ${next} месту` : "Отказаться от подарка";
+  form.hidden = false;
+  document.getElementById("treePrizeStatus").textContent = "";
+  showOverlay(document.getElementById("treePrizeDialog"));
+}
+
+async function sendPrize(body) {
+  const url = syncUrl();
+  const status = document.getElementById("treePrizeStatus");
+  if (!url) {
+    if (status) status.textContent = "Сервер рейтинга сейчас недоступен.";
+    return false;
+  }
+  try {
+    const response = await fetch(`${url}/v1/tree/prize`, {
+      method: "POST",
+      headers: treeHeaders(),
+      body: JSON.stringify(body),
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (status) status.textContent = "Не удалось отправить.";
+      return false;
+    }
+    paintPrize(data.prize || null);
+    return true;
+  } catch (error) {
+    if (status) status.textContent = "Не удалось отправить.";
+    return false;
+  }
+}
+
+function bootTree() {
+  loadTree();
+  paintScore();
+  paintDot();
+  paintHang();
+  paintGifts();
+  grantDaily();
+  const tabbar = document.getElementById("tabbar");
+  const hang = document.getElementById("treeHang");
+  const rankDialog = document.getElementById("treeRankDialog");
+  const pickDialog = document.getElementById("treePickDialog");
+  const openDialog = document.getElementById("treeOpenDialog");
+  const infoDialog = document.getElementById("treeInfoDialog");
+  const prizeDialog = document.getElementById("treePrizeDialog");
+  const passDialog = document.getElementById("treePassDialog");
+  if (tabbar) {
+    tabbar.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (button && button.dataset.tab) showTab(button.dataset.tab);
+    });
+  }
+  document.addEventListener("click", (event) => {
+    const gift = event.target.closest(".gift-spot");
+    if (!gift || gift.hidden) return;
+    event.preventDefault();
+    event.stopPropagation();
+    takeGift(gift);
+  });
+  hang.addEventListener("click", (event) => {
+    const button = event.target.closest(".tree-ornament");
+    if (!button) return;
+    if (button.dataset.star) tree.star = 0;
+    else tree.balls[Number(button.dataset.index)] = 0;
+    saveTree();
+    paintHang();
+    paintInv();
+  });
+  document.getElementById("treeInfoButton").addEventListener("click", () => showOverlay(infoDialog));
+  document.getElementById("treeInfoClose").addEventListener("click", () => hideOverlay(infoDialog));
+  document.getElementById("treeRankButton").addEventListener("click", () => {
+    loadRank();
+    showOverlay(rankDialog);
+  });
+  document.getElementById("treeRankClose").addEventListener("click", () => hideOverlay(rankDialog));
+  document.getElementById("treePickButton").addEventListener("click", () => {
+    treeInv = "balls";
+    paintInv();
+    showOverlay(pickDialog);
+  });
+  document.getElementById("treePickClose").addEventListener("click", () => hideOverlay(pickDialog));
+  document.getElementById("treeInvTabs").addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    treeInv = button.dataset.inv === "stars" ? "stars" : "balls";
+    for (const item of document.querySelectorAll("#treeInvTabs button")) item.classList.toggle("is-on", item === button);
+    paintInv();
+  });
+  document.getElementById("treeInv").addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || !button.dataset.id) return;
+    const id = Number(button.dataset.id);
+    if (rarityOf(id) === RARITIES[0]) tree.star = id;
+    else {
+      const free = tree.balls.findIndex((slot) => !slot);
+      if (free >= 0) tree.balls[free] = id;
+    }
+    saveTree();
+    paintHang();
+    paintInv();
+  });
+  document.getElementById("treeBag").addEventListener("click", () => {
+    treeOpening = false;
+    paintOpenCount();
+    document.getElementById("treeOpenGift").hidden = false;
+    document.getElementById("treeOpenGift").classList.remove("is-out");
+    document.getElementById("treeOpenPrize").hidden = true;
+    document.getElementById("treeOpenPoints").textContent = "";
+    showOverlay(openDialog);
+  });
+  document.getElementById("treeOpenClose").addEventListener("click", () => {
+    treeOpening = false;
+    hideOverlay(openDialog);
+  });
+  document.getElementById("treeOpenOne").addEventListener("click", () => openGifts(false));
+  document.getElementById("treeOpenAll").addEventListener("click", () => openGifts(true));
+  document.getElementById("treePrizeButton").addEventListener("click", openPrizeDialog);
+  document.getElementById("treePrizeClose").addEventListener("click", () => hideOverlay(prizeDialog));
+  document.getElementById("treePrizeForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const nick = document.getElementById("treeNick").value.trim();
+    if (!nick) return;
+    const ok = await sendPrize({ nick });
+    if (ok) hideOverlay(prizeDialog);
+  });
+  document.getElementById("treePassButton").addEventListener("click", () => {
+    const place = treePrize && Number(treePrize.place);
+    document.getElementById("treePassTitle").textContent = place >= 3 ? "Отказаться от подарка" : "Передать подарок";
+    document.getElementById("treePassText").textContent = place >= 3
+      ? "Подарок никто не получит. Это нельзя отменить."
+      : "Подарок перейдёт следующему месту. Это нельзя отменить.";
+    document.getElementById("treePassConfirm").textContent = place >= 3 ? "Отказаться" : "Передать";
+    showOverlay(passDialog);
+  });
+  document.getElementById("treePassCancel").addEventListener("click", () => hideOverlay(passDialog));
+  document.getElementById("treePassConfirm").addEventListener("click", async () => {
+    const ok = await sendPrize({ pass: true });
+    hideOverlay(passDialog);
+    if (ok) hideOverlay(prizeDialog);
+  });
+  closeOnBackdrop(infoDialog, () => hideOverlay(infoDialog));
+  closeOnBackdrop(rankDialog, () => hideOverlay(rankDialog));
+  closeOnBackdrop(pickDialog, () => hideOverlay(pickDialog));
+  closeOnBackdrop(openDialog, () => { treeOpening = false; hideOverlay(openDialog); });
+  closeOnBackdrop(prizeDialog, () => hideOverlay(prizeDialog));
+  closeOnBackdrop(passDialog, () => hideOverlay(passDialog));
+  loadRank();
+}
+
 init();
+bootTree();

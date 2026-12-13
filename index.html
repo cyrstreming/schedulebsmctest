@@ -15,7 +15,7 @@
     index.html, styles.css, app.js, schedule_theory.json и schedule_practice.json
     должны лежать в одной папке. Открытие файла через file:// не загрузит JSON.
   -->
-  <link rel="stylesheet" href="styles.css?v=125">
+  <link rel="stylesheet" href="styles.css?v=135">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     /* Класс темы на html до отрисовки, чтобы фон не мигал. app.js дублирует класс на body. */
@@ -96,8 +96,9 @@
     <div id="appContent" hidden>
       <div class="garland" aria-hidden="true"></div>
       <header class="hero">
-        <div class="logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22">
+        <div class="logo">
+          <button type="button" class="gift-spot" data-gift="logo" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"></rect>
             <path d="M3.5 10h17" stroke="currentColor" stroke-width="1.8"></path>
             <path d="M8 3.5v4M16 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
@@ -179,6 +180,7 @@
       </section>
 
       <section class="calendar" aria-label="Календарь">
+        <button type="button" class="gift-spot" data-gift="calendar" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
         <div class="garland" aria-hidden="true"></div>
         <div class="cal-nav">
           <button type="button" class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц">
@@ -211,16 +213,50 @@
       <button type="button" class="btn btn-feedback" id="feedbackButton">Оставить отзыв / Ошибка</button>
       <p class="privacy">Приложение не собирает никакой информации о пользователях.</p>
       <p class="move-note">Приложение скоро переедет в нового бота</p>
-      <p class="app-version" id="appVersion">Версия: 1.106.125</p>
+      <p class="app-version" id="appVersion">Версия: 1.112.135</p>
     </div>
+
+    <section id="treePage" class="tree-page">
+      <div class="tree-head">
+        <button type="button" class="tree-bag tree-info" id="treeInfoButton" aria-label="О событии">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 11.2V17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path><circle cx="12" cy="8" r="1.15" fill="currentColor"></circle></svg>
+        </button>
+        <h2 id="treeScore">Рейтинг ёлочки: 0</h2>
+        <button type="button" class="btn" id="treeRankButton">Рейтинг пользователей</button>
+        <button type="button" class="tree-bag" id="treeBag" aria-label="Подарки">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg>
+          <i class="tree-dot" id="treeDot" hidden></i>
+        </button>
+      </div>
+      <div class="tree-stage" id="treeStage">
+        <img class="tree-photo" src="tree/tree.png?v=132" alt="Ёлка">
+        <div class="tree-hang" id="treeHang"></div>
+      </div>
+      <button type="button" class="btn btn-primary" id="treePickButton">Выбрать украшения</button>
+      <button type="button" class="btn" id="treePrizeButton" hidden></button>
+    </section>
   </div>
+
+  <nav class="tabbar" id="tabbar" hidden>
+    <button type="button" class="tab is-on" data-tab="schedule" aria-current="page">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"></rect><path d="M3.5 10h17M8 3.5v4M16 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+      <span>Расписание</span>
+    </button>
+    <button type="button" data-tab="tree">
+      <span class="tab-ico">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5 7 9h2.2L6 14h2.4L5 20h14l-3.4-6H18l-3.2-5H17L12 2.5z" fill="currentColor"></path></svg>
+        <i class="tree-dot" id="treeTabDot" hidden></i>
+      </span>
+      <span>Ёлочка</span>
+    </button>
+  </nav>
 
   <div class="overlay link-overlay" id="linkDialog" role="dialog" aria-modal="true" aria-labelledby="linkTitle" hidden>
     <div class="modal">
       <h2 id="linkTitle">Введите код</h2>
       <p class="hint">Код синхронизирует Telegram и этот ярлык. Телефон иногда сам стирает данные ярлыка, и без кода всё, что вы здесь изменили, может сразу пропасть.</p>
       <p class="hint">Код смотрите в Telegram: откройте расписание, нажмите «Скачать приложение» и в пункте 3 нажмите «Получить код». Он действует 10 минут.</p>
-      <p class="hint"><a id="linkTelegram" href="https://t.me/schedulebsmcbot?startapp" target="_blank" rel="noopener">Открыть приложение в Telegram</a></p>
+      <p class="hint"><a id="linkTelegram" href="https://t.me/testschedulebsbot?startapp" target="_blank" rel="noopener">Открыть приложение в Telegram</a></p>
       <form id="linkForm" class="sync-device">
         <label class="field"><span>Код из Telegram</span><input id="linkCodeInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 цифр"></label>
         <button type="submit" class="btn btn-primary">Продолжить</button>
@@ -286,6 +322,7 @@
     <div class="modal settings-modal">
       <div class="settings-scroll">
       <div class="sheet-head">
+        <button type="button" class="gift-spot" data-gift="settings" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
         <h2 id="settingsTitle">Настройки</h2>
         <button type="button" class="icon-btn" id="settingsClose" aria-label="Закрыть">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -397,6 +434,7 @@
   <div class="overlay" id="addDialog" role="dialog" aria-modal="true" aria-labelledby="addTitle" hidden>
     <div class="modal">
       <div class="sheet-head">
+        <button type="button" class="gift-spot" data-gift="add" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
         <h2 id="addTitle">Новое занятие</h2>
         <button type="button" class="icon-btn" id="addClose" aria-label="Закрыть">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -456,6 +494,7 @@
   <div class="overlay" id="editDialog" role="dialog" aria-modal="true" aria-labelledby="editTitle" hidden>
     <div class="modal">
       <div class="sheet-head">
+        <button type="button" class="gift-spot" data-gift="edit" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
         <h2 id="editTitle">Изменить пару</h2>
         <button type="button" class="icon-btn" id="editClose" aria-label="Закрыть">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -588,6 +627,7 @@
   <div class="overlay" id="feedbackDialog" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>
     <div class="modal">
       <div class="sheet-head">
+        <button type="button" class="gift-spot" data-gift="feedback" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
         <h2 id="feedbackTitle">Отзыв</h2>
         <button type="button" class="icon-btn" id="feedbackClose" aria-label="Закрыть">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -628,7 +668,94 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=106"></script>
+  <div class="overlay" id="treeRankDialog" role="dialog" aria-modal="true" aria-labelledby="treeRankTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <button type="button" class="gift-spot" data-gift="rank" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
+        <h2 id="treeRankTitle">Рейтинг пользователей</h2>
+        <button type="button" class="icon-btn" id="treeRankClose" aria-label="Закрыть"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+      </div>
+      <p class="tree-place" id="treePlace">Ваше место в рейтинге: —</p>
+      <ol class="tree-rank" id="treeRankList"></ol>
+    </div>
+  </div>
+
+  <div class="overlay" id="treePickDialog" role="dialog" aria-modal="true" aria-labelledby="treePickTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <button type="button" class="gift-spot" data-gift="pick" aria-label="Подарок"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></button>
+        <h2 id="treePickTitle">Украшения</h2>
+        <button type="button" class="icon-btn" id="treePickClose" aria-label="Закрыть"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+      </div>
+      <div class="choice-row" id="treeInvTabs">
+        <button type="button" data-inv="balls" class="is-on">Шарики</button>
+        <button type="button" data-inv="stars">Звёзды</button>
+      </div>
+      <p class="hint" id="treeInvHint"></p>
+      <div class="tree-inv" id="treeInv"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="treeInfoDialog" role="dialog" aria-modal="true" aria-labelledby="treeInfoTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="treeInfoTitle">Ёлочка</h2>
+        <button type="button" class="icon-btn" id="treeInfoClose" aria-label="Закрыть"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+      </div>
+      <div class="tree-info-copy">
+        <p>Украшайте ёлку и копите рейтинг. Чем реже игрушка, тем больше очков она даёт.</p>
+        <p>За первый заход в день выдаётся подарок. Ещё подарки спрятаны по приложению: нажмите цветную иконку подарка, и он добавится на счёт.</p>
+        <p>В рейтинге показаны 50 лучших. 1 января в 00:00 определяется победитель: ему можно получить подарок или передать его следующему месту. С 1 января новые подарки больше не начисляются.</p>
+        <p>Очки: легендарная +150, великолепная +100, очень хорошая +50, хорошая +25, средняя +15, обычная +10.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="treeOpenDialog" role="dialog" aria-modal="true" aria-labelledby="treeOpenTitle" hidden>
+    <div class="modal tree-open">
+      <div class="sheet-head">
+        <h2 id="treeOpenTitle">Подарки</h2>
+        <button type="button" class="icon-btn" id="treeOpenClose" aria-label="Закрыть"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+      </div>
+      <p class="tree-open-count" id="treeOpenCount"></p>
+      <div class="tree-open-stage">
+        <div class="tree-open-gift" id="treeOpenGift" aria-hidden="true"><svg viewBox="0 0 24 24" width="92" height="92"><rect x="5" y="9" width="14" height="13" rx="2" fill="currentColor"></rect><path d="M12 9v13M5 14.2h14" stroke="#fff" stroke-width="1.4"></path><path d="M12 9.2C12 5.4 9.4 2.4 7.2 3.6 5.2 4.6 5.8 7.6 7.6 8.6c1.1.6 2.8.6 4.4.6zm0 0c0-3.8 2.6-6.8 4.8-5.6 2 1 1.4 4 .2 5-1.1.6-2.8.6-4.4.6z" fill="currentColor"></path></svg></div>
+        <div class="tree-open-prize" id="treeOpenPrize" hidden><img alt="" id="treeOpenImg"></div>
+      </div>
+      <p class="tree-open-points" id="treeOpenPoints"></p>
+      <div class="tree-open-actions">
+        <button type="button" class="btn" id="treeOpenOne" disabled>Открыть 1</button>
+        <button type="button" class="btn" id="treeOpenAll" disabled>Открыть все</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="treePrizeDialog" role="dialog" aria-modal="true" aria-labelledby="treePrizeTitle" hidden>
+    <div class="modal">
+      <div class="sheet-head">
+        <h2 id="treePrizeTitle">Подарок</h2>
+        <button type="button" class="icon-btn" id="treePrizeClose" aria-label="Закрыть"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+      </div>
+      <p class="hint" id="treePrizeText"></p>
+      <form id="treePrizeForm" class="sync-device">
+        <label class="field"><span>Ник в Telegram</span><input id="treeNick" maxlength="64" autocomplete="off" placeholder="@ник"></label>
+        <button type="submit" class="btn btn-primary">Отправить</button>
+        <p class="hint link-result" id="treePrizeStatus"></p>
+      </form>
+      <button type="button" class="btn btn-quiet" id="treePassButton">Передать подарок второму месту</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="treePassDialog" role="dialog" aria-modal="true" aria-labelledby="treePassTitle" hidden>
+    <div class="modal">
+      <h2 id="treePassTitle">Передать подарок</h2>
+      <p class="hint" id="treePassText">Подарок перейдёт следующему месту. Это нельзя отменить.</p>
+      <button type="button" class="btn btn-primary" id="treePassConfirm">Передать</button>
+      <button type="button" class="btn btn-quiet" id="treePassCancel">Отмена</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=112"></script>
   <script>
     (function () {
       function fileVersion(url) {
